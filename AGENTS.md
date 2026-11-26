@@ -21,7 +21,8 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   `PLAIN_TITLE`, `DESCRIPTION`, `CANONICAL`, `OG_TYPE`, `LANG`, `LOCALE`,
   `DATE`, `SITEMAP`, `BODY_CLASS`). Must stay valid `sh` (`sh -n` is gated).
   `BODY_CLASS` becomes `<body class="...">`: `front` for `/`, `gallery` for
-  `/photography`, `/typesettings`, `/fujipes`. Both lift the narrow reading
+  `/photography` and `/typesettings`, `tabs` for `/articles`. `front` and
+  `gallery` lift the narrow reading
   measure (see CSS layout notes).
 - `content/<path>/body.html` — inner `<main>` fragment (no `<main>` tags).
 - `content/<path>/body.md` — alternative body source: Markdown, rendered to
@@ -37,7 +38,16 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   so the cron build stays deterministic. Do not hand-edit a generated
   `body.md`; it carries an HTML comment that marks it as generated.
 - `content/media/`, `content/*.{png,ico,svg,txt,webmanifest}` — copied verbatim.
-- `templates/header.html`, `nav.html`, `footer.html` — shell around every page.
+- Section pages: `/projects/` is the general home for software. `/ofxhost/`
+  keeps its own URL and is listed from `/projects/`; the rail shows Projects and
+  marks it current on `/ofxhost/` via `data-also`. It was NOT moved to
+  `/projects/ofxhost/`: the deploy does not reload Caddy, so a redirect would
+  never apply and the old URL would break.
+- `templates/statusbar.html`, `rail.html`, `keybar.html` — the device shell:
+  status bar (mark, site name, live clock), the section rail, and the key bar
+  (keyboard hints, font + theme switchers, copyright). `build.sh` fills the
+  rail foot with the issue stamp (`YYYY.MM`, from `date -u`) and the section
+  count read from `rail.html`.
 - Article images: full files in `content/media/images/`, 800px thumbs in
   `content/media/images/thumbnail/` (see `_thumbnail.sh`, magick `800x800>`),
   embedded as `figure > a[href=full] > img[src=thumb + alt] + figcaption > p`
@@ -46,8 +56,18 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   floated text-flow treatment (alternating sides by default; `aside-left` /
   `aside-right` force a side, headings clear). Only vendor
   PD/CC0, or CC BY(-SA) with author + license credited in the caption.
-- `templates/font-switcher.html` — font picker partial, injected by `build.sh`
-  as the first child of every page's `<main>` (top-right row).
+- CV, two copies that must stay in sync: `content/cv/body.html` (the readable
+  `/cv` page, with inline links to each tool) and
+  `content/media/typst/cv_aaron_murniadi.typ` (the ATS PDF linked from `/cv` and
+  `/typesettings`). Edit both in the same change. The `.typ` file is the one
+  recruiters parse, so keep it a single column: no side-by-side `grid`
+  headings, no tables, no text in images, and the contact block on its own
+  lines. Bullets lead with the outcome and the verb, and the number, then the
+  method; dates use `Mon YYYY`.
+- `templates/font-switcher.html`, `theme-switcher.html`,
+  `size-switcher.html` — the three reading controls, injected by `build.sh`
+  into the key bar's `.keybar-meta` row (font, size, theme), the same order as
+  the `/settings/` panel.
 - `templates/410.html`, `style.css`, `prism.css/js` — copied verbatim.
 - `templates/fonts/*.woff2` — copied to `public/fonts/` (license `.txt` files
   in that dir are NOT copied; they are attribution carriers, keep them).
@@ -87,7 +107,7 @@ only a fraction of the site gets indexed:
   `CANONICAL`, so `page.meta` stores the slashless form and the output gets the
   slash. Never store a trailing slash in `page.meta` (the root `/` is fine).
 - `public/sitemap.xml` `<loc>` — same `page_url()` call.
-- Internal links (`href="/..."` in `nav.html`, `footer.html`, `body.html`) —
+- Internal links (`href="/..."` in `rail.html`, `body.html`) —
   written slashless in source; `slashlinks.py` adds the slash at build time for
   any target whose last segment has no dot (assets keep their extension).
   `templates/410.html` goes through the same filter.
@@ -104,51 +124,94 @@ proxies `https://aaron.beago-cirius.ts.net/` to `127.0.0.1:8002`.
 
 ## Font system
 
-- Dropdown lives in `templates/font-switcher.html` (injected into the
-  `.utilities` row by `build.sh`, after `</main>`; + mirrored markup in
-  `templates/410.html`).
-- Scope: families from https://r2src.github.io/top10fonts/ (9 of 10 — Boisik is
-  Metafont-sources-only upstream and cannot be vendored, so it is omitted),
-  plus Baskervald X, Bembo, Palatino, Crimson. NO system fonts in the dropdown.
-- Site default reading face is Crimson (`--reading`, `"Crimson", Georgia,
-  serif`) — "Default" option = no `data-font` attribute. Headings always use
-  `--display` (`"Baskervald X", Georgia, serif`), so the dropdown changes body
-  and prose only.
+- Dropdown lives in `templates/font-switcher.html` (injected into the key
+  bar's `.keybar-meta` row by `build.sh`, after the keyboard hints; + mirrored
+  markup in `templates/410.html`). It only reaches `--reading`: the chrome
+  (rail, status bar, metadata rows) is mono and sans, so the switcher never
+  moves the interface.
+- The full-size control lives on `/settings/` (`content/settings/body.html`).
+  That page ships a one-option placeholder select with `data-setting="font"`;
+  `templates/site.js` clones the option list from the key bar select, so the
+  17 families are written once per page, never twice. The same applies to the
+  theme select.
+- Scope: the UI sans-serifs that professional interfaces use, all SIL Open Font
+  License and all vendored — Inter, IBM Plex Sans, Roboto, Open Sans, Lato,
+  Source Sans 3, Noto Sans, Work Sans, Public Sans, Fira Sans, Manrope, DM
+  Sans, Plus Jakarta Sans, Geist, Figtree, Instrument Sans, Atkinson
+  Hyperlegible. NO system font is offered as an option, and no book serif is
+  left in the dropdown (the earlier CTAN/TeX set was retired on request).
+- Site default reading face is Atkinson Hyperlegible (`--reading`,
+  `"Atkinson Hyperlegible", system-ui, sans-serif`) — the "Default (Atkinson
+  Hyperlegible)" option sets no `data-font` attribute. It was chosen as the
+  default because the prose is long and its letterforms stay distinct at small
+  sizes. Inter is still in the list; it is no longer the fallback.
+- Every place that names the default must agree: the `--reading` token, the
+  first `<option>` text in `templates/font-switcher.html`,
+  `content/settings/body.html`, and the mirrored block in `templates/410.html`.
+- Headings use `font-family: inherit`, NOT a token, so they follow whatever face
+  the switcher has set on `body`. Do not put `var(--display)` back on an `h1`-`h6`
+  rule: the dropdown would stop moving the titles. This applies to
+  `main > h1`, `main h2`, `main h5`, `main h6`, `.standfirst h1`, and
+  `.empty h2`. Heading sizes, weights, and letter-spacing stay as they are.
+- `main h3` and `main h4` are deliberate exceptions: they are uppercase section
+  labels in `--sans` (system UI face), not titles, and they stay put when the
+  reading face changes.
+- `--display` (`"Baskervald X", Georgia, serif`) now survives only for the
+  editorial serif in `blockquote p` and `.card-name`. Baskervald X is NOT in the
+  dropdown; its `@font-face` blocks sit in `style.css` section 3 next to the
+  switcher faces. Declare it as `"Baskervald X"` (with the space) or it silently
+  falls back to Georgia — that mismatch existed once and was fixed.
+- Vendoring is scripted. `templates/fonts/vendor-ui-fonts.py` is a manual tool
+  (needs network; never called by `build.sh`, which must stay offline):
+  - `python3 templates/fonts/vendor-ui-fonts.py` downloads the upstream TTFs
+    from the `google/fonts` repo, instances variable sources to 400/700 (pin
+    `wdth` to 100, `opsz` to 14 where present), subsets, and writes
+    `<slug>-{400,700}[-italic].woff2` + `OFL-<slug>.txt`.
+  - `python3 templates/fonts/vendor-ui-fonts.py --css` prints the `@font-face`
+    blocks and the `html[data-font]` switches for `style.css` section 3. The
+    CSS is generated, not hand-written.
+  - Subset range: ASCII, Latin-1, Latin Extended-A/B, basic Greek (the
+    philosophy articles quote Greek words), general punctuation, arrows,
+    currency. Emoji and box-drawing are deliberately out: they fall back to the
+    system and belong to the mono face anyway.
 - Adding a font requires ALL of these (they must stay in sync):
-  1. `templates/fonts/<name>-400.woff2`, `-400-italic`, `-700`, `-700-italic`
-     (omit a style only if upstream never made it — see gaps below) + a license
-     file (`OFL-*.txt`, `LICENCE-*`, `COPYRIGHT-*`, …).
-  2. `@font-face` blocks + `html[data-font="<value>"] body` rule in
-     `templates/style.css` (document source/license in the switcher comment).
-  3. `<option value="<value>">` in BOTH `font-switcher.html` and `410.html`.
-  4. The value in the `ok={...}` allowlist in BOTH inline scripts
-     (`build.sh` printf line + `410.html`) — stale stored values fall back
-     to default.
-- Known gaps (documented in the CSS comment, do not "fix" by synthesis):
-  URW Antiqua ships regular-only; Bera Serif never had italics
-  (browser-synthesized); Utopia entry uses Erewhon outlines (Utopia-derived).
-- Conversions: OTF/TTF→woff2 via `fontTools` (`TTFont.flavor = "woff2"`,
-  needs `brotli`); Type1 PFB→OTF via AFDKO `makeotf` (`tx -dump` to inspect;
-  verify glyph/cmap counts — subset TeX fonts like pxfonts `rpx*` are traps).
-  Sources: `https://mirrors.ctan.org/fonts/<pkg>.zip`,
-  metadata: `https://ctan.org/json/2.0/pkg/<pkg>`.
+  1. A `FAMILIES` entry in `vendor-ui-fonts.py` (slug, display name, upstream
+     directory, roman/italic source files, pinned axes), then run the script.
+  2. The generated block pasted into `templates/style.css` section 3 via
+     `--css`.
+  3. `<option value="<slug>">` in BOTH `font-switcher.html` and `410.html`
+     (the `/settings/` select needs nothing: `site.js` clones those options).
+  4. The slug in the `FONTS` array in `templates/site.js` — the only
+     allowlist, shared by every page. A stored value outside it is purged and
+     falls back to default.
+- Known gap (documented in the CSS comment, do not "fix" by synthesis):
+  Manrope has no italic upstream, so `<em>` is browser-synthesized. Every other
+  family ships a real 400/700 italic pair.
+- `build.sh` clears `public/fonts/` before copying. The server builds in place,
+  so without that a retired family would linger in the deploy forever.
+- `formatter.sh` AST-parses `vendor-ui-fonts.py` and byte-compiles nothing else;
+  keep it stdlib + fontTools.
 
 ## Theme switcher (dark/light)
 
-- Dropdown lives in `templates/theme-switcher.html` (injected into the
-  `.utilities` row by `build.sh`, right after the font switcher; + mirrored
-  markup in `templates/410.html`).
+- Dropdown lives in `templates/theme-switcher.html` (injected into the key
+  bar's `.keybar-meta` row by `build.sh`, right after the font switcher; +
+  mirrored markup in `templates/410.html`; + the full-size control on
+  `/settings/`). All of them carry `data-setting="theme"` and are bound by
+  `templates/site.js`, which keeps every copy in sync.
 - Writes/reads `localStorage` key `site-theme`; stored value is applied to the
   `data-theme` attribute on `<html>` plus `style.colorScheme` (so native
-  controls, scrollbars, and form fields match). Both persisted in the `<head>`
-  inline script and the trailing control script in `build.sh`/`410.html`.
+  controls, scrollbars, and form fields match). The `<head>` inline script in
+  `build.sh`/`410.html` applies the stored value before paint (no flash); the
+  binding itself lives in `templates/site.js`.
 - Every colour is a token on `:root` (`--paper`, `--ink`, `--muted`,
   `--rule`, `--accent`). The dark theme is one token swap at the bottom of
   `templates/style.css` (`html[data-theme="dark"]`), so no rule below the tokens
   may hardcode a colour. Keep the palette consistent (`#16130f` paper,
   `#ece5d9` ink, `#e08a5b` accent).
-- The selected value is never allowlisted (only `light`/`dark` are offered), so
-  the theme script needs no `ok={...}` stale-value guard (unlike fonts).
+- The selected value is allowlisted too (`THEMES` in `site.js`); the list only
+  ever holds `light`/`dark`, so the guard never fires, but no invalid value can
+  reach the `data-theme` attribute.
 - Syntax highlighting is the one exception to the token rule. `prism.css` is
   the vendored light theme; `prism-okaidia.css` is Prism's official Okaidia
   dark theme (v1.30.0, MIT) with two changes: every selector is prefixed with
@@ -165,32 +228,159 @@ proxies `https://aaron.beago-cirius.ts.net/` to `127.0.0.1:8002`.
   their light-theme teal, so the bottom of `templates/style.css` gives those
   five a light variant for dark mode. Any new Typst token class needs the same.
 
+## Text size presets (smaller / normal / bigger)
+
+- Third reading preference, next to font and theme. Control lives in
+  `templates/size-switcher.html` (injected into the key bar by `build.sh`,
+  between the font and theme switchers; mirrored markup in `templates/410.html`; full-size control
+  on `/settings/`). All copies carry `data-setting="size"` and are bound by
+  `templates/site.js`, which also clones the option list from the key bar.
+- `localStorage` key `site-size`, attribute `data-size` on `<html>`. Values are
+  `small`, `normal`, `big`. `normal` is the absence of the attribute, so the CSS
+  only describes the two ends: `html[data-size="small"] { font-size: 93.75% }`
+  and `html[data-size="big"] { font-size: 112.5% }` (15px, 16px, 18px).
+- Presets scale the ROOT font size, so everything declared in rem grows
+  together: prose, headings, and `--measure`. Characters per line therefore stay
+  the same. The chrome is declared in px, so the rail, status bar, and key bar
+  keep their size and the layout does not reflow. Percentages, not px, so a
+  browser-level default size still applies.
+- The `<head>` inline script in `build.sh`/`410.html` applies the stored value
+  before paint, so a returning reader never sees a reflow. Keep that script and
+  the `site.js` binding in sync: the script only reads, it never writes.
+- A stored value outside `SIZES` is purged and falls back to `normal`, same as
+  the font allowlist. `[data-reset-settings]` clears all three keys.
+
 ## CSS layout notes
 
-- The sheet is `min(100% - 2.5rem, 60rem)` (`1.5rem` below `40rem`). `body` is
-  a flex column: `.masthead`, `main`, `.utilities`, `footer`.
-- Prose stops at `--measure` (`36rem`), centered inside the sheet: `main` is
-  capped, not every child. `body.front` (`/`) and `body.gallery` lift the cap;
-  gallery pages re-cap prose blocks to `--measure` and center them, so pictures
-  grow and text does not.
-- Masthead: site name + byline left, sections right, one rule under both. The
-  site name is a link to `/` (no underline; underline on hover). Below
-  `52rem` it stacks into two rows. The active link gets `aria-current="page"`
-  from a small script at the end of `<body>` (prefix match, so a post under
-  `/posts/` marks Posts).
+- The interface is a fixed device shell, not a scrolling document. `.device` is
+  a three-row grid capped at `1680px`: `.statusbar`, `.shell`, `.keybar`.
+  `body` is `overflow: hidden` and the pane `<main>` is the only scroller, so
+  the chrome never moves. `.shell` is `240px | 1fr`; below `900px` the rail
+  turns into a horizontal strip above the pane.
+- Prose stops at `--measure` (`42rem`) and stays left-aligned inside the pane,
+  which is by design: the wide right margin is the design's silent column.
+  `main` carries the pad and the read column is capped per child, not on
+  `main`. `body.front` (`/`) and `body.gallery` lift the per-child cap;
+  gallery pages re-cap prose blocks to `--measure`, so pictures grow and text
+  does not.
+- Status bar: mark, site name (`Beago *Cirius*`, links to `/`), byline, a
+  "Site nominal" dot, the build stamp, and a live clock. The clock is the only
+  scripted part (`site.js`); without JS it shows `00:00:00`.
+- Rail: numbered sections `01`–`09`, then `00 Settings` last, separated by a
+  stronger rule (`.nav-item--utility`) because it is a utility, not a content
+  section. The active link is marked by `aria-current="page"` from
+  `templates/site.js` (exact match on `/`, prefix match below it, so a post
+  under `/posts/` marks Posts). A `.rail-foot` prints the issue stamp, the
+  section count, and a static label.
+- Each rail link carries `data-key`, which owns its keyboard shortcut. `01`–`09`
+  map to `1`–`9`, and Settings maps `0` to itself. Numbering and shortcut
+  order are therefore independent: adding a section does not renumber the
+  shortcuts of the others, and `0` reaches Settings even though it sits last.
+- Key bar: keyboard hints left (`1`-`9` sections, `/` find, arrows move, `Esc`
+  clear), font + theme switchers and the copyright right.
 - Front page only: `.standfirst` is a two-column grid (title left, intro copy
-  right with a rule between), then a `.section-head` + `ul.projects` block (the
-  recent projects: each `li` is a project name linking out to its repo over a
-  one-line description; `auto-fit` on a `14rem` minimum so a single project
-  fills the row), then two `.section-head` + `.spread` blocks: the
-  eight latest posts, then the three latest articles (the article archive is
-  years older, so the two lists stay separate). All of it collapses to one
-  column below `52rem`.
+  right with a rule between), then one `.section-head` + `ul.cards` grid: one
+  tile per section, in rail order — CV, Articles, Photography, Posts, Recaps,
+  Summaries, Projects, Typesettings. Each `a.card` is a whole clickable tile
+  carrying the same `NN` as its rail row, the section name, a one-line note, and
+  an arrow. The grid is `auto-fit` on a `14rem` minimum with
+  `grid-auto-rows: 1fr`, so eight tiles fill two even rows of four and no row is
+  ragged. Keep card notes short enough to wrap to two lines at `234px`; a third
+  line is allowed but it steals air from the other tiles. The front page carries
+  no recent-post or recent-article list and no project list, and no extra
+  pointer line to `/projects/` (the Projects tile covers it). Those lists were
+  removed on request.
+  `.standfirst` collapses to one column below `1000px`; the rail becomes a
+  horizontal strip below `900px`; `.statusbar` drops the build stamp and adds
+  tighter padding below `40rem`.
+- The headshot is `img.portrait` inside `.standfirst-intro`, above the `h1`.
+  Source lives outside the repo (`~/Downloads/profile.png`); the committed asset
+  is `content/media/images/profile.webp`, a 512x512 square crop (12 KB) so it
+  stays sharp up to a 256px box at 2x. Regenerate with:
+  `magick ~/Downloads/profile.png -resize '512x512^' -gravity center -extent 512x512 -strip -quality 82 -define webp:method=6 content/media/images/profile.webp`
+  The box is `clamp(8.5rem, 20vw, 11rem)` square, masked to a circle
+  (`border-radius: 50%`) inside a hairline frame; a square source means the mask
+  costs no crop. `.standfirst-intro` is `text-align: center`, so the greeting
+  centers under the circle; the circle itself is centered by
+  `margin-inline: auto` because `text-align` does not move a block-level image.
+  `width` and `height` attributes are set so the grid does not shift while it
+  loads.
+- `/projects/` uses the same `ul.cards` grid as the front page, one tile per
+  project (`01` OfxHost at present). `ul.projects` and its rules are gone.
+- `/recaps/` uses `ul.cards` too, with one tile per year. `.card--year` drops
+  the number column and puts the year in the name slot, set in mono with
+  tabular figures.
 - Date-index listings (`<li><time>date</time> <a>title</a></li>`, e.g.
-  `/posts`, `/articles`, `/summaries`) use the `main li:has(> time)` flex rules:
-  the date is a fixed no-wrap tabular-nums column so wrapped titles stay in
-  their own column instead of sliding under the date. Below `28rem` the date
-  stacks above the title.
+  `/posts`, `/articles`, `/summaries`) use the `main li:has(> time)` grid rules:
+  the date is a fixed `92px` no-wrap tabular-nums column so wrapped titles stay
+  in their own column. Rows bleed to `calc(-1 * var(--pad))` so their rule spans
+  the full pane. Below `40rem` the date column narrows to `68px`; below `28rem`
+  it stacks above the title.
+- The filter console and empty state are injected by `templates/site.js` on any
+  page that has a `main ul:has(> li > time)` list (so `/posts`, `/articles`,
+  `/summaries`, `/recaps`). On a tabbed page it filters every list in every
+  panel, not just the dated ones, and it mounts under the tab bar rather than
+  wrapping the first list, so it stays visible while tabs switch. Filtering
+  matches `textContent` of each row, so it needs no index and no server. The
+  console bleeds with the rows.
+
+## Parent-page tabs
+
+- Opt in per page with `BODY_CLASS='tabs'` in `page.meta` (`/articles/` is the
+  only one today). `site.js` then turns each `h2` group of the pane into a tab:
+  the heading plus everything up to the next `h2` becomes a `role="tabpanel"`,
+  and a `role="tablist"` bar is appended right after the intro copy.
+- Article bodies must NOT opt in. Their own `h2` sections (Daftar Isi, Daftar
+  Pustaka, and so on) stay as headings.
+- The `h2` is kept in the DOM with `.sr-only` so the document outline and the
+  `#anchor` still work; the panel is labelled by its tab. A load-time hash that
+  names a heading id activates that tab.
+- Tabs follow the ARIA tab pattern: `aria-selected`, roving `tabindex`,
+  `ArrowLeft`/`ArrowRight` wrap, `Home`/`End` jump. Clicking a tab does not move
+  focus into the panel.
+- The bar is `max-width: none` and bleeds to the pane edge. `.tabpanel` is
+  uncapped so date rows still bleed; only its text blocks are capped to
+  `--measure`. Do not cap the panel itself or the rows shift left.
+- With a filter active, a tab whose panel has no visible row hides itself and
+  the first tab with results takes over; clearing the filter restores the bar.
+
+## Settings page (`/settings/`)
+
+`content/settings/page.meta` + `body.html`, `SITEMAP=0` (a utility page, not an
+article). It carries the three full-size controls in a `.panel`: a bordered block
+with `.panel-head` / `.spec` / `.panel-foot` bars, in the same instrument style
+as the reference design's trace readout. `.spec > div` is the `92px` label
+column plus the control and its explanation.
+
+The font select starts with one placeholder option so the page degrades to a
+real control without JavaScript; `site.js` replaces that list with a clone of the
+key bar's options. Never write the 17 family names into this file. The size and
+theme lists are short and written out, which is also fine: `shareOptions` treats
+the first select with more than one option as the source either way.
+
+## Interface script (`templates/site.js`)
+
+One file, no dependencies, `<script defer>`. Copied verbatim to `public/`. Six
+independent jobs, each a no-op when its markup is absent, so pages still work
+with JavaScript off:
+
+- Mark the current rail section (`aria-current="page"`, exact match on `/`,
+  prefix match below it, plus any extra path listed in the link's `data-also` —
+  `/projects/` owns `/ofxhost/` that way, so OfxHost still lights up Projects
+  after it moved under it).
+- Tick `#clock` in the status bar once per second.
+- Build the parent-page tabs (`body.tabs`), see above.
+- Build and wire the filter console on date-index pages (`/` = focus, `Enter` =
+  jump to the first row, readout `NN / NN`, clear button, empty state).
+- Bind every `[data-setting="font"]` and `[data-setting="theme"]` select (key
+  bar, `/settings/`, `410.html`) to one implementation, so all copies stay in
+  sync. Also owns `[data-reset-settings]`, which clears both stored keys.
+- Keyboard: `0`-`9` navigate to a section by `data-key` (modifier keys ignored,
+  so `Cmd`/`Ctrl` shortcuts still work), `/` focuses the filter, `↑`/`↓` move
+  through the rail or the visible rows, `Esc` clears the filter then blurs.
+
+`formatter.sh` runs `node --check templates/site.js` when node exists. The
+deploy host does not need node.
 - Tables use the `main table` rules (`border-collapse`, thin `--rule` borders,
   top-aligned padded cells, `0.92rem`).
 - Figure images get a `1px solid var(--rule)` frame, `max-height: 90dvh` with
@@ -198,10 +388,10 @@ proxies `https://aaron.beago-cirius.ts.net/` to `127.0.0.1:8002`.
   is `display: table` with `figcaption` as `table-caption` so caption width
   matches the image, not the column. `.aside*` figures float from `44rem` up;
   headings `clear: both`.
-- `content/fujipes/body.html` carries its own `<style>` block that reads
-  `--border`, `--text`, `--header-bg`, `--heading-font-family`; `:root` keeps
-  those four as aliases of the new tokens. Do not remove them without editing
-  that block.
+- The `--border`, `--text`, `--header-bg`, and `--heading-font-family` aliases
+  existed only for the inline `<style>` block of `content/fujipes/body.html`.
+  That page is deleted, and the aliases went with it. If you reintroduce a page
+  with its own palette, add the aliases back rather than duplicating colours.
 
 ## Article rewrite workflow (repeatable)
 
@@ -241,10 +431,48 @@ Reuse for other long texts.
 
 - `./formatter.sh` and `./build.sh` exit 0.
 - If inline JS changed: `node --check` the extracted `<script>` from both
-  `public/index.html` and `public/410.html`.
+  `public/index.html` and `public/410.html`. `templates/site.js` is checked by
+  `formatter.sh`, but run `node --check` on it directly if node is not on PATH
+  for the formatter.
+- If a tabbed page changed: load it and confirm the tab count, that exactly one
+  panel is visible, that a dated row inside a panel still bleeds to the pane
+  edge (its `left` equals the pane's `main` `left`), that the console sits
+  between the bar and the panels, and that typing in the filter hides the tab
+  whose panel empties.
+- If the rail changed: `/ofxhost/` must still mark `Projects` current, and every
+  `data-key` must be unique across the rail.
+- Layout smoke test after a chrome change: load `public/index.html`,
+  `public/posts/index.html`, a post page, and `public/410.html` and confirm the
+  page itself never scrolls (`documentElement.scrollHeight` equals
+  `innerHeight`), only `<main>` does, and that no element is wider than the
+  viewport.
+- If a page was deleted or moved: run `./build.sh` and confirm the old
+  directory is gone from `public/` (the prune step in section 2c removes it).
+  The deploy builds in place, so anything left behind stays live.
 - If fonts changed: every dropdown `value` (minus `default`) has a `data-font`
-  rule; every `url("/fonts/...")` exists in `public/fonts/`; no references to
-  retired families remain in CSS/HTML.
+  rule; every `url("/fonts/...")` exists in `public/fonts/`; `public/fonts/`
+  holds exactly the `templates/fonts/*.woff2` set (no retired families);
+  `FONTS` in `site.js` matches the option values in `font-switcher.html` and in
+  `410.html`; every family's four files parse (`TTFont(path)`).
+- Prove a face really loads in the browser, not just in fontTools: Chrome runs
+  the OTS sanitizer, which is stricter. Load each file through
+  `new FontFace(name, "url(/fonts/<file>.woff2)").load()` and require zero
+  rejections. `document.fonts.check()` returns false for a face that simply has
+  not been used yet, so it is not a valid pass/fail signal on its own.
+- Confirm the size presets move prose but not chrome: at each preset, read the
+  root `font-size` (15/16/18px), a prose `font-size`, and the status bar
+  `font-size` (must stay 10px). Then reload and confirm `data-size` is applied
+  before paint by checking the attribute on `<html>` with scripts blocked.
+- Confirm headings follow the body face: set `data-font` on `<html>` to a few
+  values and read back the computed `font-family` of `main > h1` and `main h2`.
+  Each must start with the same family as `body`. Baskervald X must no longer
+  appear on any heading; it is expected only on `blockquote p` and
+  `.card-name`.
+- If a setting changed: on `public/settings/index.html`, change the font, the
+  text size, and the theme, reload, and confirm all three selects restore the
+  stored values and the key bar copies agree. Then press `Reset to defaults` and confirm both stored keys
+  are gone. Set `localStorage.site-font` to an unknown value and reload: the
+  page must fall back to the default face and purge the key.
 
 ## Notes
 

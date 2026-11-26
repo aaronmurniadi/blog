@@ -1,0 +1,110 @@
+<h1>Settings</h1>
+<p class="settings-lede">
+  Three reading preferences. Each one applies to every page on this site, and
+  all of them stay in this browser only: no cookie, no account, nothing leaves
+  the page.
+</p>
+
+<section class="panel" aria-labelledby="prefs-head">
+  <div class="panel-head">
+    <span class="panel-label" id="prefs-head">Preferences</span>
+    <span class="panel-meta">Stored locally</span>
+  </div>
+  <dl class="spec">
+    <div>
+      <dt>Body font</dt>
+      <dd>
+        <select data-setting="font" aria-label="Body font">
+          <option value="default">Default (Atkinson Hyperlegible)</option>
+        </select>
+        <p>
+          Sets the face used by prose, lists, captions, and headings. The
+          interface chrome keeps its own face, so the rail, the status bar, and
+          the key bar do not move.
+        </p>
+      </dd>
+    </div>
+    <div>
+      <dt>Text size</dt>
+      <dd>
+        <select data-setting="size" aria-label="Text size">
+          <option value="small">Smaller</option>
+          <option value="normal">Normal</option>
+          <option value="big">Bigger</option>
+        </select>
+        <p>
+          Scales the reading text: prose, headings, and the measure grow
+          together, so the number of characters per line stays the same. The
+          chrome keeps its size.
+        </p>
+      </dd>
+    </div>
+    <div>
+      <dt>Theme</dt>
+      <dd>
+        <select data-setting="theme" aria-label="Theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <p>
+          Swaps the full palette. The site follows the same warm paper in light
+          mode and the same ink in dark mode as its articles.
+        </p>
+      </dd>
+    </div>
+    <div>
+      <dt>Headings</dt>
+      <dd>
+        <p>
+          Set in the same face as the body, so the font control moves them too.
+          Only block quotes and the section cards keep the serif.
+        </p>
+      </dd>
+    </div>
+    <div>
+      <dt>Storage</dt>
+      <dd>
+        <p>
+          Three local keys, <code>site-font</code>, <code>site-size</code>, and
+          <code>site-theme</code>. A browser that blocks local storage shows the
+          defaults on every visit.
+        </p>
+      </dd>
+    </div>
+  </dl>
+  <div class="panel-foot">
+    <span>Changes apply immediately</span>
+    <button class="btn btn-sm" type="button" data-reset-settings>
+      Reset to defaults
+    </button>
+  </div>
+</section>
+
+<h2>About the faces</h2>
+<p>
+  Every face in the list is an interface sans-serif licensed under the SIL Open
+  Font License, and each one ships with the site as <code>.woff2</code> files.
+  None of them depends on a font installed on your machine, so the page reads
+  the same on every system.
+</p>
+<p>
+  The set covers the faces that professional interfaces actually use:
+  <strong>Inter</strong>, <strong>IBM Plex Sans</strong>,
+  <strong>Roboto</strong>, <strong>Open Sans</strong>, <strong>Lato</strong>,
+  <strong>Source Sans 3</strong>, <strong>Noto Sans</strong>,
+  <strong>Work Sans</strong>, <strong>Public Sans</strong>,
+  <strong>Fira Sans</strong>, <strong>Manrope</strong>,
+  <strong>DM Sans</strong>, <strong>Plus Jakarta Sans</strong>,
+  <strong>Geist</strong>, <strong>Figtree</strong>,
+  <strong>Instrument Sans</strong>, and <strong>Atkinson Hyperlegible</strong>.
+  The last one comes from the Braille Institute and favours letterform
+  distinctness over stylistic polish.
+</p>
+<p>
+  Each family is subset to Latin, basic Greek, punctuation, and the symbols this
+  site uses. Manrope has no italic upstream, so its emphasis is synthesized by
+  the browser. Atkinson Hyperlegible is the default because the articles are
+  long: its letterforms stay distinct at small sizes. Leave the font on
+  <strong>Default (Atkinson Hyperlegible)</strong> and adjust only the text size
+  and theme.
+</p>

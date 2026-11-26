@@ -3,6 +3,7 @@
   Aaron P. Murniadi, software engineer in Jakarta, Indonesia.
   <a href="https://www.linkedin.com/in/aaronmurniadi/">LinkedIn</a>,
   <a href="https://github.com/aaronmurniadi">GitHub</a>,
+  <a href="https://aaron.beago-cirius.ts.net/">aaron.beago-cirius.ts.net</a>,
   aaronmurniadi@gmail.com.
 </p>
 <p>
@@ -11,20 +12,27 @@
     >Download the PDF (A4)</a
   >.
 </p>
+
 <p>
-  Software engineer with 5+ years of experience across the full stack of a
-  production system: operating system images, a reverse engineered device
-  driver, Go and Java backend services, web front ends, and monitoring. Replaced
-  a proprietary vendor runtime with an in-house driver, halved per parcel scan
-  time by rewriting the capture path in Go, and built the tooling that
-  provisions, monitors, and hardens a 220 machine fleet in four countries.
-  Previous background in test automation and security research.
+  <em>Software Engineer | Machine Vision and Test Automation</em>
+</p>
+
+<p>
+  Software engineer who owns a production machine vision platform: 220 warehouse
+  machines in four countries, at a combined peak of 15,000 parcels per hour.
+  Replaced a proprietary camera runtime with a Go driver and raised the frame
+  rate from 2 to 8 FPS; halved scan time per parcel from 3.0 s to 1.5 s. Built
+  the shared test automation library that 5 teams adopted and still use. Five
+  years of delivery experience, promoted three times, with a background in test
+  automation and security research.
 </p>
 
 <h2 id="work-experience">Work Experience</h2>
 
-<h3>Ninja Van, Jakarta, Indonesia</h3>
-<p><em>December 2021 to December 2026</em></p>
+<h3>
+  Ninja Van, Jakarta, Indonesia
+  <br /><em>December 2021 to December 2026</em>
+</h3>
 <p>
   <em
     >Promoted three times in five years: Software Tester, Automation Engineer,
@@ -35,43 +43,51 @@
 <h4>Software Engineer 2, Developer (August 2025 to December 2026)</h4>
 <ul>
   <li>
-    Own the DWS software stack for 220 production machines in Indonesia,
-    Malaysia, Singapore, and the Philippines, at a combined peak of 15,000
-    parcels per hour.
+    Own the DWS (dimension, weight, sizing) software stack for 220 production
+    machines in Indonesia, Malaysia, Singapore, and the Philippines, sustaining
+    a combined peak of 15,000 parcels per hour.
   </li>
   <li>
-    Reverse engineered the proprietary camera SDK and GigE Vision protocol in
-    Wireshark and wrote a replacement machine vision driver in Go, using
-    libaravis through CGO: frame rate rose from 2 to 8 frames per second, and
-    the vendor maintenance cost dropped to zero.
+    Raised camera frame rate from 2 to 8 FPS by reverse engineering the
+    proprietary camera SDK and the
+    <a href="https://www.visiononline.org/vision-standards-details.cfm?type=6"
+      >GigE Vision</a
+    >
+    protocol in Wireshark, then replacing them with a machine vision driver in
+    Go (<a href="https://github.com/AravisProject/aravis">libaravis</a>, CGO)
+    that removed the vendor runtime and its maintenance cost.
   </li>
   <li>
-    Rewrote the capture path in Go, cutting scan time per parcel from 3.0 s to
-    1.5 s, with a 2.0 s recovery pass for parcels that the camera does not
-    detect.
+    Halved scan time per parcel from 3.0 s to 1.5 s by rewriting the capture
+    path in Go, and added a 2.0 s recovery pass for parcels that the camera does
+    not detect.
   </li>
   <li>
-    Built the Debian based operating system image with the Debian Live ISO
-    builder: 2.5 GB image, under 30 s to ready state, 25 min unattended install.
-    Hardened it for the InfoSec review with a Wazuh agent, RustDesk behind an
-    nftables guard, and device specific host names.
+    Shipped a 2.5 GB Debian based operating system image that reaches ready
+    state in under 30 s and installs unattended in 25 min. Hardened it for the
+    InfoSec review with <a href="https://www.wazuh.com/">Wazuh</a>,
+    <a href="https://rustdesk.com/">RustDesk</a> behind an
+    <a href="https://netfilter.org/projects/nftables/">nftables</a> guard, and
+    device specific host names.
   </li>
   <li>
-    Built the capture application with Wails (Go, SvelteKit), which runs at up
-    to 10,000 parcels per machine per day, and the provisioning dashboard that
-    15 staff in four countries use to roll out the fleet.
+    Delivered the capture application in
+    <a href="https://wails.io/">Wails</a> (Go,
+    <a href="https://kit.svelte.dev/">SvelteKit</a>), which handles up to 10,000
+    parcels per machine per day, and the provisioning dashboard that 15 staff in
+    four countries use to roll out the fleet.
   </li>
   <li>
-    Built fleet observability: two
-    <a href="https://grafana.com/">Grafana</a> dashboards over
-    <a href="https://quickwit.io/">Quickwit</a> logs and
-    <a href="https://prometheus.io/">Prometheus</a> metrics, one of them with 30
-    panels, an ingest endpoint in the hub-users Go service, and a log uploader
-    in the capture app.
+    Gave operations visibility into 220 machines by building fleet
+    observability: two <a href="https://grafana.com/">Grafana</a> dashboards
+    over <a href="https://quickwit.io/">Quickwit</a> logs and
+    <a href="https://prometheus.io/">Prometheus</a> metrics, one with 30 panels,
+    an ingest endpoint in the hub-users Go service, and a log uploader in the
+    capture app.
   </li>
   <li>
-    Resolve about 5 production incidents per month within one hour on a 24/7
-    on-call rotation of 6 engineers. Mentored a new developer on the DWSv2
+    Contained about 5 production incidents per month within one hour on a 24/7
+    on-call rotation of 6 engineers, mentored a new developer on the DWSv2
     architecture, and found a silent crash in the Mile 0 order sync script.
   </li>
 </ul>
@@ -79,24 +95,26 @@
 <h4>Software Engineer 2, QA (July 2024 to August 2025)</h4>
 <ul>
   <li>
-    Release manager for the Driver App, coordinating three product teams with no
-    rollbacks or blockers.
+    Shipped two Driver App releases as release manager, coordinating three
+    product teams with no rollbacks and no blockers.
   </li>
   <li>
-    Built the NVQA Tools IntelliJ plugin: Bamboo build monitoring with rerun, a
-    test data encryption helper, and an AI chat over QA scenarios and Confluence
-    pages.
+    Migrated about 1,500
+    <a href="https://github.com/karatelabs/karate">Karate</a>
+    regression scenarios from Maven to Gradle across 5 teams, keeping full
+    coverage and one build path for every suite.
   </li>
   <li>
-    Led the migration of the
-    <a href="https://github.com/karatelabs/karate">Karate</a> regression
-    projects from Maven to Gradle across 5 teams and about 1,500 scenarios.
+    Built the NVQA Tools IntelliJ plugin, which added
+    <a href="https://www.atlassian.com/software/bamboo">Bamboo</a> build
+    monitoring with rerun, a test data encryption helper, and an AI chat over QA
+    scenarios and Confluence pages.
   </li>
   <li>
-    Built a multi-scale template matching tool with
+    Removed manual element lookup from the front-end suites by building a
+    multi-scale template matching tool with
     <a href="https://opencv.org/">OpenCV</a> that finds UI elements from
-    reference screenshots, which removed manual element lookup from the
-    front-end suites.
+    reference screenshots.
   </li>
 </ul>
 
@@ -107,7 +125,8 @@
     and supported their migrations.
   </li>
   <li>
-    Maintained the Java regression suite for 5 teams: REST Assured and
+    Maintained the Java regression suite for 5 teams across three layers:
+    <a href="https://rest-assured.io/">REST Assured</a> and
     <a href="https://square.github.io/okhttp/">OkHttp</a> for API tests,
     <a href="https://www.selenium.dev/documentation/webdriver/"
       >Selenium WebDriver</a
@@ -120,17 +139,18 @@
     <a href="https://github.com/cucumber/cucumber-jvm">Cucumber-JVM</a>.
   </li>
   <li>
-    Led the design of an API to Scenario (ATS) mapping service in Go that traces
-    each automated scenario to the backend APIs it covers.
+    Made coverage gaps visible before release by leading the design of an API to
+    Scenario (ATS) mapping service in Go that traces each automated scenario to
+    the backend APIs it covers.
   </li>
 </ul>
 
 <h4>Software Tester Intern (December 2021 to December 2022)</h4>
 <ul>
   <li>
-    Ran manual test passes against requirements, and built a Python
-    <a href="https://github.com/behave/behave">Behave</a> harness for
-    semi-automation, used by 5 colleagues.
+    Automated part of the manual test pass by building a Python
+    <a href="https://github.com/behave/behave">Behave</a> harness that 5
+    colleagues used to check requirements.
   </li>
 </ul>
 
@@ -184,33 +204,36 @@
 <ul>
   <li>
     <a href="https://github.com/aaronmurniadi/gogige"><strong>gogige</strong></a
-    >: a pure Go GigE Vision client (GVCP control channel, GVSP streaming with
-    packet resend, GenICam GenApi node map) that drives industrial machine
-    vision cameras without a vendor SDK or GenTL producer. BSD-3-Clause,
-    v1.10.0. Built from the standard: the reference PDFs went through OCR into
-    markdown, then an agent workflow turned the reference into Go code.
+    >, author and maintainer, BSD-3-Clause, v1.10.0: a pure Go GigE Vision
+    client (GVCP control channel, GVSP streaming with packet resend, GenICam
+    GenApi node map) that drives industrial machine vision cameras without a
+    vendor SDK or GenTL producer. Built from the standard: the reference PDFs
+    went through OCR into markdown, then an agent workflow turned the reference
+    into Go code.
   </li>
   <li>
     <a href="https://github.com/aaronmurniadi/ofxhost"
       ><strong>OfxHost</strong></a
-    >: a minimal still-image OpenFX plugin host. Open a RAW (or PNG, JPEG, TIFF,
-    EXR) photo, run it through one or more OFX filter plugins, preview the
-    result, and export to PNG, JPEG, TIFF (8-bit or 16-bit integer, or 32-bit
-    float).
+    >, author and maintainer: a minimal still-image OpenFX plugin host. Open a
+    RAW (or PNG, JPEG, TIFF, EXR) photo, run it through one or more OFX filter
+    plugins, preview the result, and export to PNG, JPEG, TIFF (8-bit or 16-bit
+    integer, or 32-bit float).
   </li>
 </ul>
 
 <h2 id="security-research">Security Research</h2>
 <p>
-  Vulnerability researcher, 2022 to 2023: found a directory traversal in a
-  journal publication platform, and an Insecure Direct Object Reference (IDOR)
-  with query enumeration in a national education system. Both findings were
-  disclosed privately to the vendor and remain under NDA.
+  Found and privately disclosed two vulnerabilities, 2022 to 2023: a directory
+  traversal in a journal publication platform, and an Insecure Direct Object
+  Reference (IDOR) with query enumeration in a national education system. Both
+  remain under NDA.
 </p>
 
 <h2 id="education">Education</h2>
-<h3>SMAK 1 Penabur Cirebon</h3>
-<p><em>Natural Sciences, 2014 to 2017, Cirebon, West Java</em></p>
+<h3>
+  SMAK 1 Penabur Cirebon
+  <br /><em>Natural Sciences, 2014 to 2017, Cirebon, West Java</em>
+</h3>
 <p>
   Finalist, ANFORCOM (Annual Informatics Competition) 2017,
   <a href="https://www.undip.ac.id/">Diponegoro University</a>, Semarang.

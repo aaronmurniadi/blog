@@ -18,7 +18,10 @@
 #                               page has one body, either .html or .md.
 #   content/media/             site media, copied verbatim to public/media/
 #   content/*.{png,ico,svg,txt,webmanifest}  site-root static files, copied to public/
-#   templates/header.html, nav.html, footer.html, 410.html
+#   templates/statusbar.html, rail.html, keybar.html, 410.html
+#                              chrome: status bar, section rail, key bar
+#   templates/site.js          chrome behaviour: current section, clock, filter
+#                              console, keyboard (copied verbatim to public/)
 #   md.py                      stdin->stdout Markdown->HTML filter, applied to
 #                              body.md only
 #   smarten.py                 stdin->stdout HTML filter, applied to every body
@@ -30,7 +33,7 @@
 #
 # Add a page: mkdir content/<path>, write page.meta + body.html, run ./build.sh
 #   BODY_CLASS is optional; "front" (/) and "gallery" (image pages) lift the
-#   narrow reading measure. DATE='' means "use build date" (for section indexes).
+#   narrow reading measure, "tabs" turns the page's h2 groups into a tab bar. DATE='' means "use build date" (for section indexes).
 #   SITEMAP=0 excludes the page from sitemap.xml (kept for /posts, /recaps,
 #   /summaries indexes to match the existing sitemap).
 set -e
@@ -50,6 +53,13 @@ T=templates
 C=content
 OUT=public
 typst_failed=0
+
+# Build stamp for the chrome: the rail foot prints the issue (year.month) and
+# the section count read straight from rail.html, and the key bar prints the
+# copyright year. Nothing here is authored by hand in a template.
+ISSUE=$(date -u +%Y.%m)
+YEAR=$(date -u +%Y)
+SECTIONS=$(grep -c 'class="nav-item"' "$T/rail.html" || true)
 
 # Every page is a directory: Caddy answers /posts/ with 200 and 308s the
 # slashless /posts to it. Canonical URLs, og:url, the sitemap, and internal
@@ -114,26 +124,38 @@ render_page() {
         printf '    <link rel="stylesheet" href="/style.css">\n'
         printf '    <link rel="stylesheet" href="/prism.css">\n'
         printf '    <link rel="stylesheet" href="/prism-okaidia.css">\n'
-        printf '    <script>try{var f=localStorage.getItem("site-font");if(f)document.documentElement.setAttribute("data-font",f)}catch(e){}try{var t=localStorage.getItem("site-theme");if(t){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t==="dark"?"dark":"light"}}catch(e){}</script>\n'
+        printf '    <script>try{var f=localStorage.getItem("site-font");if(f)document.documentElement.setAttribute("data-font",f)}catch(e){}try{var z=localStorage.getItem("site-size");if(z&&z!=="normal")document.documentElement.setAttribute("data-size",z)}catch(e){}try{var t=localStorage.getItem("site-theme");if(t){document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t==="dark"?"dark":"light"}}catch(e){}</script>\n'
         printf '\n    \n\n    \n\n    \n</head>\n\n<body class="%s">\n    \n' "$BODY_CLASS"
-        printf '        <div class="masthead">\n'
-        cat "$T/header.html"
-        cat "$T/nav.html"
-        printf '        </div>\n'
-        printf '        <main>\n'
+        printf '        <div class="device">\n'
+        cat "$T/statusbar.html"
+        printf '            <div class="shell">\n'
+        printf '                <nav class="rail" aria-label="Sections">\n'
+        cat "$T/rail.html"
+        printf '                    <div class="rail-foot">\n'
+        printf '                        <span>Issue %s</span>\n' "$ISSUE"
+        printf '                        <span>%s sections</span>\n' "$SECTIONS"
+        printf '                        <span>Static site</span>\n'
+        printf '                    </div>\n'
+        printf '                </nav>\n'
+        printf '                <main>\n'
         case $body in
             *.md) python3 ./md.py < "$body" | python3 ./smarten.py ;;
             *) python3 ./smarten.py < "$body" ;;
         esac
-        printf '        </main>\n'
-        printf '        <div class="utilities">\n'
+        printf '                </main>\n'
+        printf '            </div>\n'
+        printf '            <footer class="keybar">\n'
+        cat "$T/keybar.html"
+        printf '                <div class="keybar-meta">\n'
         cat "$T/font-switcher.html"
+        cat "$T/size-switcher.html"
         cat "$T/theme-switcher.html"
+        printf '                    <span class="keybar-stamp">&copy; %s Aaron P. Murniadi</span>\n' "$YEAR"
+        printf '                </div>\n'
+        printf '            </footer>\n'
         printf '        </div>\n'
-        cat "$T/footer.html"
         printf '    <script src="/prism.js" defer></script>\n'
-        printf '    <script>(function(){var s=document.getElementById("font-switcher");if(s){var ok={default:1,baskervaldx:1,computermodern:1,kpfonts:1,gfsdidot:1,utopia:1,venturis:1,libertine:1,gyrebonum:1,gyrepagella:1,gyreschola:1,gyretermes:1,antiqua:1,bera:1,bembo:1,palatino:1,crimson:1};var f="default";try{f=document.documentElement.getAttribute("data-font")||"default"}catch(e){}if(!ok[f]){f="default";try{document.documentElement.removeAttribute("data-font");localStorage.removeItem("site-font")}catch(e){}}s.value=f;s.addEventListener("change",function(){var v=s.value;try{if(v==="default"){document.documentElement.removeAttribute("data-font");localStorage.removeItem("site-font")}else{document.documentElement.setAttribute("data-font",v);localStorage.setItem("site-font",v)}}catch(e){}});}var t=document.getElementById("theme-switcher");if(t){var th="light";try{th=document.documentElement.getAttribute("data-theme")||"light"}catch(e){}t.value=th;t.addEventListener("change",function(){var v=t.value;try{document.documentElement.setAttribute("data-theme",v);document.documentElement.style.colorScheme=v==="dark"?"dark":"light";localStorage.setItem("site-theme",v)}catch(e){}});}})();</script>\n'
-        printf '\n    <script>(function(){var p=location.pathname;var links=document.querySelectorAll("nav a");for(var i=0;i<links.length;i++){var h=links[i].getAttribute("href");if(!h){continue}if(p===h){links[i].setAttribute("aria-current","page");continue}if(h!=="/"&&p.indexOf(h)===0){links[i].setAttribute("aria-current","page")}}})();</script>\n'
+        printf '    <script src="/site.js" defer></script>\n'
     printf '\n    \n    \n</body>\n\n</html>'
     } > "$tmp_page"
     python3 ./slashlinks.py < "$tmp_page" > "$out"
@@ -163,6 +185,10 @@ cp "$T/style.css" "$OUT/style.css"
 cp "$T/prism.css" "$OUT/prism.css"
 cp "$T/prism-okaidia.css" "$OUT/prism-okaidia.css"
 cp "$T/prism.js" "$OUT/prism.js"
+cp "$T/site.js" "$OUT/site.js"
+# Clear the font directory first: a retired family must not linger in the
+# deploy, and the server builds in place, so a plain copy would keep it forever.
+rm -rf "$OUT/fonts"
 mkdir -p "$OUT/fonts"
 cp "$T/fonts/"*.woff2 "$OUT/fonts/"
 
@@ -198,6 +224,27 @@ if [ -d "$C/media" ]; then
     rm -rf "$OUT/media"
     cp -R "$C/media" "$OUT/media"
 fi
+
+# 2c. Prune stale page directories. The deploy host builds in place, so a page
+#     deleted from content/ would otherwise stay live forever. media/ and
+#     fonts/ are copied wholesale and are skipped; every other directory under
+#     public/ must mirror a directory under content/.
+prune_stale() {
+    for dir in "$1"/*/; do
+        [ -d "$dir" ] || continue
+        rel=${dir#"$OUT"/}
+        rel=${rel%/}
+        case $rel in
+            media | fonts) continue ;;
+        esac
+        if [ -d "$C/$rel" ]; then
+            prune_stale "$dir"
+        else
+            rm -rf "$dir"
+        fi
+    done
+}
+prune_stale "$OUT"
 
 # 3. Sitemap: loc + lastmod come straight from page.meta, so existing links
 #    (incl. trailing-slash quirks and the 2025-12-01 lastmod) are preserved.

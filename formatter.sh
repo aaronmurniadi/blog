@@ -18,6 +18,12 @@ check_shell() {
     python3 -c "import ast; ast.parse(open('md.py').read())"
     python3 -c "import ast; ast.parse(open('smarten.py').read())"
     python3 -c "import ast; ast.parse(open('slashlinks.py').read())"
+    python3 -c "import ast; ast.parse(open('templates/fonts/vendor-ui-fonts.py').read())"
+    # Interface script: syntax gate only when node is present (the deploy host
+    # needs sh + python3, not node).
+    if command -v node >/dev/null 2>&1; then
+        node --check templates/site.js
+    fi
     for meta in $(find content -name page.meta | sort); do
         sh -n "$meta" || exit 1
         ( . "./$meta" ) || exit 1

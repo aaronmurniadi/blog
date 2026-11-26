@@ -1,67 +1,81 @@
 /* 1. Design tokens */
 :root {
-  /* Palette: warm paper, ink, one accent. Every colour in the sheet comes from
-     these tokens, so the dark theme only swaps values. */
-  --paper: #fbf8f2;
-  --ink: #1d1a16;
-  --muted: #6f665a;
-  --rule: #e0d7c9;
-  --accent: #a8451f;
+  /* Palette: industrial light. Every colour in the sheet comes from these
+     tokens, so the dark theme (section 14) only swaps values. */
+  --ground: #eef1f4; /* behind the device shell */
+  --bg: #ffffff; /* pane surface */
+  --panel: #f6f8fa; /* rail, keybar, sticky labels */
+  --panel-2: #fbfcfd; /* row hover */
+  --code-bg: #f4f6f8;
+  --rule: #dbe2e8;
+  --rule-strong: #aeb9c3;
+  --ink: #141a1f;
+  --body: #333c44;
+  --muted: #4d5963;
+  --dim: #5d6a75;
+  --accent: #0d4f7c;
+  --accent-ink: #0a3a5c;
+  --accent-soft: #eaf1f7;
+  --ok: #2b7a4b;
+  --ok-glow: rgba(43, 122, 75, 0.14);
+  --warn: #8a4b00;
+  --warn-soft: #fdf6ea;
+  --warn-rule: #e2c8a3;
 
-  /* Faces. Headings use the display face; body text uses the reading face,
-     which the font switcher overrides (html[data-font] rules below). */
+  /* Faces. Headings and prose both use the reading face, which the font
+     switcher overrides (html[data-font] rules below). Atkinson Hyperlegible is
+     the default because the prose here is long and it holds up at small sizes;
+     headings get the active face with
+     font-family: inherit, not a token, so they follow whatever face is active.
+     --display survives for the editorial serif in block quotes and card names.
+     The interface chrome always uses the sans and mono faces, so the switcher
+     never moves the rail, the status bar, or the metadata rows. */
   --display: "Baskervald X", Georgia, serif;
-  --reading: "Crimson", Georgia, serif;
+  --reading: "Atkinson Hyperlegible", system-ui, sans-serif;
   --sans:
-    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica,
     Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  /* Widths. The sheet holds the masthead and the utility row; prose stops at
-     the measure. Pages that carry galleries or a front page opt out of the
-     measure (body.front / body.gallery). */
-  --sheet: 60rem;
+  /* Geometry. The shell caps at the sheet width; the rail is fixed; prose
+     stops at the measure, which stays left-aligned inside the pane. */
+  --sheet: 1680px;
+  --rail: 240px;
   --measure: 42rem;
-
-  /* Aliases kept for the inline styles in content/fujipes/body.html. */
-  --heading-font-family: var(--display);
-  --text: var(--ink);
-  --border: var(--rule);
-  --header-bg: var(--accent);
+  --pad: 48px;
+  --dur: 160ms;
 }
 
-/* 2. Reset and base elements */
+/* 2. Reset, base elements, and the device shell */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+/* Native hidden must win over the component display rules below. */
+[hidden] {
+  display: none !important;
+}
+
 html {
+  height: 100%;
   font-size: 100%;
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
+  overflow: hidden;
+  background: var(--ground);
+  color: var(--body);
   font-family: var(--reading);
-  font-size: 1.3rem;
+  font-size: 1.0625rem;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-
-  width: min(100% - 2.5rem, var(--sheet));
-  margin-inline: auto;
-  padding-block: clamp(1rem, 2.5vh, 1.6rem) 1.5rem;
-
-  display: flex;
-  flex-direction: column;
-  gap: clamp(1.1rem, 2.6vh, 1.9rem);
 }
 
 img,
@@ -89,75 +103,85 @@ select {
   font: inherit;
 }
 
+:where(a, button, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The device: status bar, shell, key bar. The pane scrolls, not the page. */
+.device {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  max-width: var(--sheet);
+  margin-inline: auto;
+  border-inline: 1px solid var(--rule);
+  background: var(--bg);
+  overflow: hidden;
+}
 /* 3. Font faces and the reading-face switch
 
-   Font switcher (bottom utility row): one reading face for the whole site.
-   Headings always use the display face (--display); this dropdown changes
-   --reading, the body and prose face.
-   Families follow https://r2src.github.io/top10fonts/ (Top 10 LaTeX Fonts),
-   plus Baskervaldx. Everything is vendored under
-   templates/fonts/ as woff2 (OTF/TTF converted with fontTools, unless noted);
-   no system stacks remain in the dropdown.
-   - Computer Modern Serif: CMU Serif (OFL-cmu-serif.txt) via
-     vsalvino/computer-modern (converted from cm-unicode).
-    - Baskervaldx: GPL-baskervaldx-COPYING.txt +
-     NOTICE-baskervaldx.txt, OTF converted to woff2, from CTAN baskervaldx.
-   - KP Fonts: KpRoman OTFs from CTAN kpfonts-otf (fonts under OFL,
-     OFL-kpfonts-otf.txt carries the README statement).
-   - GFS Didot: OTFs from CTAN gfsdidot (OFL-gfsdidot.txt).
-   - Utopia: Erewhon OTFs from CTAN erewhon (Utopia-derived, OFL-erewhon.txt).
-   - Venturis ADF: serif OTFs from CTAN venturisadf (Utopia-derived, under the
-     Utopia license, LICENSE-venturis-utopia.txt).
-   - Linux Libertine: LinLibertine OTFs from CTAN libertine
-     (LICENCE-libertine.txt).
-   - TeX Gyre Bonum/Pagella/Schola/Termes: OTFs from CTAN tex-gyre
-     (GUST-FONT-LICENSE.txt).
-   - URW Antiqua: REGULAR ONLY — upstream ships just the roman PFB
-     (CTAN fonts/urw/antiqua, GPL-urwantiqua-README.txt; PFB converted via
-     AFDKO makeotf). Bold/italic are browser-synthesized.
-   - Bera Serif: Bitstream Vera Serif TTFs (COPYRIGHT-bitstream-vera.txt);
-     upstream never made italics, so only 400/700 ship and <em> is
-     browser-synthesized.
-   - Bembo: fbb OTFs from CTAN fbb (Bembo-like, OFL-fbb.txt).
-   - Palatino: Domitian OTFs from CTAN domitian (drop-in Palatino
-     replacement, OFL-domitian-README.txt carries the README statement).
-   - Crimson: Crimson OTFs from CTAN crimson (OFL-crimson.txt).
-   (Boisik, #10 on the list, is Metafont-sources-only upstream and cannot be
-   vendored as outlines, so it is omitted.) */
-@font-face {
-  font-family: "Computer Modern Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/computermodern-400.woff2") format("woff2");
-}
+   Font switcher (key bar, and the full panel on /settings/): one reading face
+   for the whole site. Headings always use the display face (--display); this
+   control changes --reading, the body and prose face.
 
-@font-face {
-  font-family: "Computer Modern Serif";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/computermodern-400-italic.woff2") format("woff2");
-}
+   The families are the UI sans-serifs that professional interfaces actually
+   use, all licensed under the SIL Open Font License and vendored under
+   templates/fonts/ as woff2, so none of them needs a local install:
 
-@font-face {
-  font-family: "Computer Modern Serif";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/computermodern-700.woff2") format("woff2");
-}
+   - Inter: the de facto interface face; default reading face.
+   - IBM Plex Sans: neutral, technical, from the IBM design language.
+   - Roboto: the Android and Material default.
+   - Open Sans: the long-standing web UI workhorse.
+   - Lato: humanist, common in product marketing and dashboards.
+   - Source Sans 3: Adobe's UI face, designed for interface text.
+   - Noto Sans: wide language coverage, the Google default when nothing else fits.
+   - Work Sans: geometric-humanist, common in modern product UI.
+   - Public Sans: the USWDS face, built for government interfaces.
+   - Fira Sans: Mozilla's interface face, designed for small sizes.
+   - Manrope: geometric, restrained, popular in data-dense UIs.
+   - DM Sans: low-contrast geometric, common in dashboards and SaaS.
+   - Plus Jakarta Sans: contemporary product face, generous x-height.
+   - Geist: Vercel's interface face, neutral and tight.
+   - Figtree: rounded-neutral, common in modern app chrome.
+   - Instrument Sans: compact grotesque for dense interface text.
+   - Atkinson Hyperlegible: the Braille Institute's legibility-first face.
 
-@font-face {
-  font-family: "Computer Modern Serif";
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/computermodern-700-italic.woff2") format("woff2");
-}
+   Generated files, not hand-written. Regenerate with
+     python3 templates/fonts/vendor-ui-fonts.py       (downloads + woff2)
+     python3 templates/fonts/vendor-ui-fonts.py --css (this block)
+   The script subsets to ASCII, Latin-1, Latin Extended-A/B, basic Greek
+   (the philosophy articles quote Greek words), general punctuation, arrows,
+   and currency signs, and instances variable sources to 400 and 700.
 
+   Known gaps: Manrope has no italic upstream (roman only; <em> is
+   browser-synthesized). Every other family ships a real italic pair. */
+
+/* The display face. Not in the switcher: headings, titles, and the article
+   blockquotes always use it, so switching the reading face never changes the
+   structure of a page. Declared here with the same name as --display, which is
+   what the --display token asks for. License: GPL-baskervaldx-COPYING.txt and
+   NOTICE-baskervaldx.txt, from CTAN baskervaldx. */
 @font-face {
-  font-family: "Baskervaldx";
+  font-family: "Baskervald X";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -165,7 +189,7 @@ select {
 }
 
 @font-face {
-  font-family: "Baskervaldx";
+  font-family: "Baskervald X";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
@@ -173,7 +197,7 @@ select {
 }
 
 @font-face {
-  font-family: "Baskervaldx";
+  font-family: "Baskervald X";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
@@ -181,7 +205,7 @@ select {
 }
 
 @font-face {
-  font-family: "Baskervaldx";
+  font-family: "Baskervald X";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
@@ -189,610 +213,924 @@ select {
 }
 
 @font-face {
-  font-family: "KP Fonts";
+  font-family: "Inter";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/kpfonts-400.woff2") format("woff2");
+  src: url("/fonts/inter-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "KP Fonts";
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/inter-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/kpfonts-400-italic.woff2") format("woff2");
+  src: url("/fonts/inter-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "KP Fonts";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/kpfonts-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "KP Fonts";
+  font-family: "Inter";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/kpfonts-700-italic.woff2") format("woff2");
+  src: url("/fonts/inter-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "GFS Didot";
+  font-family: "IBM Plex Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gfsdidot-400.woff2") format("woff2");
+  src: url("/fonts/ibmplexsans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "GFS Didot";
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/ibmplexsans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gfsdidot-400-italic.woff2") format("woff2");
+  src: url("/fonts/ibmplexsans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "GFS Didot";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/gfsdidot-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "GFS Didot";
+  font-family: "IBM Plex Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/gfsdidot-700-italic.woff2") format("woff2");
+  src: url("/fonts/ibmplexsans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Utopia";
+  font-family: "Roboto";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/utopia-400.woff2") format("woff2");
+  src: url("/fonts/roboto-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Utopia";
+  font-family: "Roboto";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/roboto-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Roboto";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/utopia-400-italic.woff2") format("woff2");
+  src: url("/fonts/roboto-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Utopia";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/utopia-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Utopia";
+  font-family: "Roboto";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/utopia-700-italic.woff2") format("woff2");
+  src: url("/fonts/roboto-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Venturis ADF";
+  font-family: "Open Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/venturis-400.woff2") format("woff2");
+  src: url("/fonts/opensans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Venturis ADF";
+  font-family: "Open Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/opensans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Open Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/venturis-400-italic.woff2") format("woff2");
+  src: url("/fonts/opensans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Venturis ADF";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/venturis-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Venturis ADF";
+  font-family: "Open Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/venturis-700-italic.woff2") format("woff2");
+  src: url("/fonts/opensans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Linux Libertine";
+  font-family: "Lato";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/libertine-400.woff2") format("woff2");
+  src: url("/fonts/lato-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Linux Libertine";
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/lato-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lato";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/libertine-400-italic.woff2") format("woff2");
+  src: url("/fonts/lato-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Linux Libertine";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/libertine-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Linux Libertine";
+  font-family: "Lato";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/libertine-700-italic.woff2") format("woff2");
+  src: url("/fonts/lato-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Bonum";
+  font-family: "Source Sans 3";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyrebonum-400.woff2") format("woff2");
+  src: url("/fonts/sourcesans3-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Bonum";
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/sourcesans3-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Source Sans 3";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyrebonum-400-italic.woff2") format("woff2");
+  src: url("/fonts/sourcesans3-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Bonum";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/gyrebonum-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "TeX Gyre Bonum";
+  font-family: "Source Sans 3";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/gyrebonum-700-italic.woff2") format("woff2");
+  src: url("/fonts/sourcesans3-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Pagella";
+  font-family: "Noto Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyrepagella-400.woff2") format("woff2");
+  src: url("/fonts/notosans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Pagella";
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/notosans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Noto Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyrepagella-400-italic.woff2") format("woff2");
+  src: url("/fonts/notosans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Pagella";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/gyrepagella-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "TeX Gyre Pagella";
+  font-family: "Noto Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/gyrepagella-700-italic.woff2") format("woff2");
+  src: url("/fonts/notosans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Schola";
+  font-family: "Work Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyreschola-400.woff2") format("woff2");
+  src: url("/fonts/worksans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Schola";
+  font-family: "Work Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/worksans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Work Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyreschola-400-italic.woff2") format("woff2");
+  src: url("/fonts/worksans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Schola";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/gyreschola-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "TeX Gyre Schola";
+  font-family: "Work Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/gyreschola-700-italic.woff2") format("woff2");
+  src: url("/fonts/worksans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Termes";
+  font-family: "Public Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyretermes-400.woff2") format("woff2");
+  src: url("/fonts/publicsans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Termes";
+  font-family: "Public Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/publicsans-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Public Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/gyretermes-400-italic.woff2") format("woff2");
+  src: url("/fonts/publicsans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "TeX Gyre Termes";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/gyretermes-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "TeX Gyre Termes";
+  font-family: "Public Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/gyretermes-700-italic.woff2") format("woff2");
+  src: url("/fonts/publicsans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "URW Antiqua";
+  font-family: "Fira Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/antiqua-400.woff2") format("woff2");
+  src: url("/fonts/firasans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Bera Serif";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/bera-400.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Bera Serif";
+  font-family: "Fira Sans";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/bera-700.woff2") format("woff2");
+  src: url("/fonts/firasans-700.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Bembo";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/bembo-400.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Bembo";
+  font-family: "Fira Sans";
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/bembo-400-italic.woff2") format("woff2");
+  src: url("/fonts/firasans-400-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Bembo";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/bembo-700.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Bembo";
+  font-family: "Fira Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/bembo-700-italic.woff2") format("woff2");
+  src: url("/fonts/firasans-700-italic.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Palatino";
+  font-family: "Manrope";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/palatino-400.woff2") format("woff2");
+  src: url("/fonts/manrope-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Palatino";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/palatino-400-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Palatino";
+  font-family: "Manrope";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/palatino-700.woff2") format("woff2");
+  src: url("/fonts/manrope-700.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Palatino";
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/palatino-700-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Crimson";
+  font-family: "DM Sans";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url("/fonts/crimson-400.woff2") format("woff2");
+  src: url("/fonts/dmsans-400.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Crimson";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/crimson-400-italic.woff2") format("woff2");
-}
-
-@font-face {
-  font-family: "Crimson";
+  font-family: "DM Sans";
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/crimson-700.woff2") format("woff2");
+  src: url("/fonts/dmsans-700.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "Crimson";
+  font-family: "DM Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dmsans-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "DM Sans";
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url("/fonts/crimson-700-italic.woff2") format("woff2");
+  src: url("/fonts/dmsans-700-italic.woff2") format("woff2");
 }
 
-html[data-font="computermodern"] body {
-  font-family: "Computer Modern Serif", Georgia, serif;
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jakarta-400.woff2") format("woff2");
 }
 
-html[data-font="baskervaldx"] body {
-  font-family: "Baskervaldx", Georgia, serif;
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/jakarta-700.woff2") format("woff2");
 }
 
-html[data-font="kpfonts"] body {
-  font-family: "KP Fonts", Georgia, serif;
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jakarta-400-italic.woff2") format("woff2");
 }
 
-html[data-font="gfsdidot"] body {
-  font-family: "GFS Didot", Georgia, serif;
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/jakarta-700-italic.woff2") format("woff2");
 }
 
-html[data-font="utopia"] body {
-  font-family: "Utopia", Georgia, serif;
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/geist-400.woff2") format("woff2");
 }
 
-html[data-font="venturis"] body {
-  font-family: "Venturis ADF", Georgia, serif;
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/geist-700.woff2") format("woff2");
 }
 
-html[data-font="libertine"] body {
-  font-family: "Linux Libertine", Georgia, serif;
+@font-face {
+  font-family: "Geist";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/geist-400-italic.woff2") format("woff2");
 }
 
-html[data-font="gyrebonum"] body {
-  font-family: "TeX Gyre Bonum", Georgia, serif;
+@font-face {
+  font-family: "Geist";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/geist-700-italic.woff2") format("woff2");
 }
 
-html[data-font="gyrepagella"] body {
-  font-family: "TeX Gyre Pagella", Georgia, serif;
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/figtree-400.woff2") format("woff2");
 }
 
-html[data-font="gyreschola"] body {
-  font-family: "TeX Gyre Schola", Georgia, serif;
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/figtree-700.woff2") format("woff2");
 }
 
-html[data-font="gyretermes"] body {
-  font-family: "TeX Gyre Termes", Georgia, serif;
+@font-face {
+  font-family: "Figtree";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/figtree-400-italic.woff2") format("woff2");
 }
 
-html[data-font="antiqua"] body {
-  font-family: "URW Antiqua", Georgia, serif;
+@font-face {
+  font-family: "Figtree";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/figtree-700-italic.woff2") format("woff2");
 }
 
-html[data-font="bera"] body {
-  font-family: "Bera Serif", Georgia, serif;
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrumentsans-400.woff2") format("woff2");
 }
 
-html[data-font="bembo"] body {
-  font-family: "Bembo", Georgia, serif;
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/instrumentsans-700.woff2") format("woff2");
 }
 
-html[data-font="palatino"] body {
-  font-family: "Palatino", Georgia, serif;
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/instrumentsans-400-italic.woff2") format("woff2");
 }
 
-html[data-font="crimson"] body {
-  font-family: "Crimson", Georgia, serif;
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/instrumentsans-700-italic.woff2") format("woff2");
 }
 
-/* 4. Masthead: site name on the left, sections on the right. */
-.masthead {
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/atkinson-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/atkinson-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/atkinson-400-italic.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/atkinson-700-italic.woff2") format("woff2");
+}
+
+html[data-font="inter"] body {
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+html[data-font="ibmplexsans"] body {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+html[data-font="roboto"] body {
+  font-family: "Roboto", system-ui, sans-serif;
+}
+
+html[data-font="opensans"] body {
+  font-family: "Open Sans", system-ui, sans-serif;
+}
+
+html[data-font="lato"] body {
+  font-family: "Lato", system-ui, sans-serif;
+}
+
+html[data-font="sourcesans3"] body {
+  font-family: "Source Sans 3", system-ui, sans-serif;
+}
+
+html[data-font="notosans"] body {
+  font-family: "Noto Sans", system-ui, sans-serif;
+}
+
+html[data-font="worksans"] body {
+  font-family: "Work Sans", system-ui, sans-serif;
+}
+
+html[data-font="publicsans"] body {
+  font-family: "Public Sans", system-ui, sans-serif;
+}
+
+html[data-font="firasans"] body {
+  font-family: "Fira Sans", system-ui, sans-serif;
+}
+
+html[data-font="manrope"] body {
+  font-family: "Manrope", system-ui, sans-serif;
+}
+
+html[data-font="dmsans"] body {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+html[data-font="jakarta"] body {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+html[data-font="geist"] body {
+  font-family: "Geist", system-ui, sans-serif;
+}
+
+html[data-font="figtree"] body {
+  font-family: "Figtree", system-ui, sans-serif;
+}
+
+html[data-font="instrumentsans"] body {
+  font-family: "Instrument Sans", system-ui, sans-serif;
+}
+
+html[data-font="atkinson"] body {
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+
+/* Reading size presets, chosen in the key bar or on /settings/ and stored as
+   data-size on <html>. They scale the root font size, so everything declared in
+   rem (prose, headings, the measure) grows together and the characters per line
+   stay the same. The chrome (rail, status bar, key bar) is declared in px, so it
+   keeps its size and the layout does not reflow. Percentages are used instead of
+   px so a browser-level default size still has an effect. */
+html[data-size="small"] {
+  font-size: 93.75%;
+}
+
+html[data-size="big"] {
+  font-size: 112.5%;
+}
+
+/* 4. Status bar: mark, site name, byline, live state, clock. */
+.statusbar {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem 2rem;
-  flex-wrap: wrap;
-  padding-block-end: 0.85rem;
+  align-items: center;
+  gap: 16px;
+  min-height: 58px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--rule-strong);
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
 }
 
-header {
-  display: flex;
-  align-items: baseline;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-
-header h1 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 1.5rem;
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-}
-
-header h1 em {
-  font-style: italic;
+.mark {
+  display: inline-flex;
+  flex: none;
   color: var(--accent);
 }
 
-/* Site name links home; keep the masthead look, show a hover cue only. */
-header h1 a {
-  text-decoration: none;
+.mark svg {
+  display: block;
 }
 
-header h1 a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--rule);
-  text-underline-offset: 0.25em;
+.brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-header p {
+.brand {
   margin: 0;
   font-family: var(--sans);
-  font-size: 0.66rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--ink);
   white-space: nowrap;
 }
 
-nav ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.1rem 1.15rem;
-  font-family: var(--sans);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-nav a {
-  display: inline-block;
-  padding-block: 0.3rem;
-  color: var(--muted);
+.brand a {
   text-decoration: none;
-  border-block-end: 1px solid transparent;
 }
 
-nav a:hover {
-  color: var(--ink);
+.brand a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
-nav a[aria-current="page"] {
-  color: var(--ink);
-  border-block-end-color: var(--accent);
+.brand em {
+  font-style: normal;
+  color: var(--accent);
 }
 
-/* 5. Reading column and type scale */
-main {
-  flex: 1;
-  width: 100%;
-  max-width: var(--measure);
+.brand-sub {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 0.13em;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.bar-spacer {
+  flex: 1 1 auto;
   min-width: 0;
-  margin-inline: auto;
-  letter-spacing: -0.01em;
 }
 
-/* Front page and galleries use the full sheet. In a gallery the prose blocks
-   still stop at the measure and center, so only pictures grow. */
-body.front main,
-body.gallery main {
-  max-width: none;
+.status-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
 }
 
-body.gallery main > :where(p, h1, h2, h3, h4, ul, ol, blockquote) {
-  max-width: var(--measure);
-  margin-inline: auto;
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-glow);
 }
 
+.vrule {
+  width: 1px;
+  height: 18px;
+  flex: none;
+  background: var(--rule);
+}
+
+.docmeta {
+  white-space: nowrap;
+}
+
+.clock {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+/* 5. Shell: a fixed rail of sections, then the scrolling pane. */
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--rule);
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+
+.rail-head {
+  padding: 18px 20px 12px;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.rail-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-item {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    background var(--dur) ease,
+    color var(--dur) ease;
+}
+
+.nav-item .idx {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.nav-item:hover .idx {
+  color: var(--accent);
+}
+
+.nav-item[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.nav-item[aria-current="page"] .idx {
+  color: var(--accent);
+}
+
+.nav-item[aria-current="page"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Settings closes the list: a utility, not a numbered content section, so it
+   gets a stronger rule instead of a new number in the sequence. */
+.nav-item--utility {
+  border-top: 1px solid var(--rule-strong);
+  background: var(--panel-2);
+}
+
+.nav-item--utility .idx {
+  color: var(--accent);
+}
+
+.rail-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 5px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* The pane is <main>: it owns the scroll, so the chrome stays put. */
+main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 34px var(--pad) 64px;
+  background: var(--bg);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+main::-webkit-scrollbar {
+  width: 12px;
+}
+
+main::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+  border: 3px solid var(--bg);
+  border-radius: 6px;
+}
+
+main::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 6. Pane heads and type scale */
 main > h1 {
-  margin: 0 0 0.85rem;
-  font-family: var(--display);
-  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  max-width: var(--measure);
+  margin: 0;
+  padding-block: 0 1.15rem;
+  border-block-end: 1px solid var(--rule);
+  font-family: inherit;
+  font-size: clamp(1.75rem, 3.2vw, 2.375rem);
   font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  line-height: 1.12;
+  letter-spacing: -0.006em;
+  color: var(--ink);
   text-wrap: balance;
+}
+
+/* Article pages open with the date as a kicker above the title. */
+main > p:has(> time:only-child) {
+  max-width: var(--measure);
+  margin: 6px 0 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+main > p:has(> time:only-child) + h1 {
+  margin-block-start: 14px;
+}
+
+.eyebrow {
+  margin: 0 0 1rem;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 main h2 {
+  max-width: var(--measure);
   margin: 2.4rem 0 0.7rem;
   padding-block-start: 0.55rem;
   border-block-start: 1px solid var(--rule);
-  font-family: var(--display);
-  font-size: clamp(1.32rem, 2.2vw, 1.6rem);
+  font-family: inherit;
+  font-size: clamp(1.3rem, 2.2vw, 1.55rem);
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.005em;
+  color: var(--ink);
   text-wrap: balance;
 }
 
+/* Design section labels: small caps in the accent, not a heading face. */
 main h3 {
-  margin: 1.7rem 0 0.45rem;
-  font-family: var(--display);
-  font-size: 1.22rem;
-  font-weight: 400;
-  line-height: 1.25;
+  max-width: var(--measure);
+  margin: 34px 0 12px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
 main h4 {
+  max-width: var(--measure);
   margin: 1.4rem 0 0.35rem;
   font-family: var(--sans);
   font-size: 0.72rem;
@@ -804,50 +1142,49 @@ main h4 {
 
 main h5,
 main h6 {
+  max-width: var(--measure);
   margin: 1.2rem 0 0.3rem;
-  font-family: var(--display);
+  font-family: inherit;
   font-size: 1.05rem;
   font-weight: 700;
 }
 
-/* Section headings that open a front-page or index block. */
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-block: 2rem 0.7rem;
+/* A floated figure must never trap the next section heading beside it. */
+main h2,
+main h3 {
+  clear: both;
 }
 
-.section-head h2 {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  font-family: var(--sans);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
+/* 7. Prose: left-aligned reading column inside the wide pane. */
+main :where(p, ul, ol, section, figure, blockquote, pre, table, dl) {
+  margin-block: 0 1.15rem;
 }
 
-.section-head a {
-  font-family: var(--sans);
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-decoration: none;
-  border-block-end: 1px solid var(--rule);
+main
+  > :where(
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    p,
+    ul,
+    ol,
+    blockquote,
+    pre,
+    table,
+    figure,
+    section,
+    dl
+  ) {
+  max-width: var(--measure);
 }
 
-.section-head a:hover {
-  color: var(--ink);
-}
-
-/* 6. Prose */
-main :where(p, ul, ol, section, figure, blockquote, pre, table) {
-  margin-block: 0 1.05rem;
+main > p,
+main > ul,
+main > ol {
+  margin-block-start: 1.15rem;
 }
 
 main > :first-child {
@@ -859,17 +1196,19 @@ main :where(li + li) {
 }
 
 main p {
+  font-size: 1.125rem;
+  line-height: 1.75;
+  color: var(--body);
   text-wrap: pretty;
 }
 
-/* Post pages open with the date, set as a kicker above the title. */
-main > p:has(> time:only-child) {
-  margin: 0 0 0.4rem;
-  font-family: var(--sans);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+main strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+main em {
+  color: var(--ink);
 }
 
 main ul {
@@ -882,19 +1221,35 @@ main ol {
   padding-inline-start: 1.5rem;
 }
 
+main li {
+  font-size: 1.125rem;
+  line-height: 1.72;
+  color: var(--body);
+}
+
+main li::marker {
+  color: var(--accent);
+}
+
 blockquote {
+  max-width: var(--measure);
   margin: 1.4rem 0;
   padding-inline-start: 1.15rem;
   border-inline-start: 2px solid var(--accent);
   font-size: 1.0625rem;
 }
 
+blockquote p {
+  font-family: var(--display);
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+
 blockquote p:last-child {
   margin-block-end: 0;
 }
 
-/* Markdown bodies (md.py): a paragraph that holds only badge images becomes
-   one wrapping row, and a centred raw-HTML block centres its image. */
+/* Markdown bodies (md.py): a badge row and a centred raw-HTML block. */
 main p.badges {
   display: flex;
   flex-wrap: wrap;
@@ -911,7 +1266,7 @@ main p[align="center"] {
   text-align: center;
 }
 
-/* Links: accent colour inside prose, never on figure links. */
+/* Links: accent inside prose, underline on hover only. */
 main a:not(:where(figure a)) {
   color: var(--accent);
   text-decoration: none;
@@ -927,98 +1282,454 @@ sup {
   line-height: 0;
 }
 
-/* 7. Date indexes: <li><time>Y-M-D</time> <a>Title</a></li> */
+/* 8. Date index rows: the archive form, edge to edge across the pane. */
 main ul:has(> li > time) {
   list-style: none;
   padding-inline-start: 0;
+  max-width: none;
+  margin-block-end: 0;
+}
+
+/* The front page and the galleries use the full pane. Prose inside a gallery
+   keeps the measure, so only pictures and layout blocks grow. */
+body.front main > *,
+body.gallery main > * {
+  max-width: none;
+}
+
+body.gallery main > :where(p, h1, h2, h3, h4, h5, h6, ol, blockquote, pre, table) {
+  max-width: var(--measure);
 }
 
 main li:has(> time) {
-  display: flex;
-  gap: 0.9rem;
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
   align-items: baseline;
-  padding-block: 0.45rem;
+  gap: 16px;
+  margin-inline: calc(-1 * var(--pad));
+  padding: 14px var(--pad);
+  border-block-end: 1px solid var(--rule);
+  transition: background var(--dur) ease;
+}
+
+main li:has(> time):hover {
+  background: var(--panel-2);
 }
 
 main li:has(> time) > time {
-  flex: none;
-  font-family: var(--sans);
-  font-size: 0.68rem;
-  letter-spacing: 0.05em;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
   white-space: nowrap;
 }
 
 main li:has(> time) > a {
   min-width: 0;
-  overflow-wrap: break-word;
-}
-
-/* Two-column index spread (front page). */
-.spread {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 2rem;
-}
-
-/* Front-page project list: name over a one-line description. auto-fit keeps a
-   lone project from leaving an empty column. */
-.projects {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1.1rem 2rem;
-}
-
-.projects > li {
-  margin-block-start: 0;
-  padding-block-start: 0.5rem;
-  border-block-start: 1px solid var(--rule);
-}
-
-/* Block-level link: the site-wide underline border would span the column. */
-.projects > li > a {
-  display: block;
-  border-block-end: 0;
-  font-family: var(--display);
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--ink);
   text-decoration: none;
+  border-block-end: 0;
+  overflow-wrap: break-word;
+  transition: color var(--dur) ease;
 }
 
-.projects > li > a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
+main li:has(> time):hover > a,
+main li:has(> time) > a:focus-visible {
+  color: var(--accent);
 }
 
-.projects > li > p {
-  margin: 0.25rem 0 0;
-  font-size: 0.9rem;
+/* 9. Filter console, buttons, empty state (injected by site.js on listing
+   pages). The console bleeds with the rows so its rule spans the pane. */
+.console {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  max-width: none;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 14px var(--pad);
+  border-block-end: 1px solid var(--rule);
+  background: var(--panel);
+}
+
+.console-label {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.console-field {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  cursor: text;
+  transition:
+    border-color var(--dur) ease,
+    box-shadow var(--dur) ease;
+}
+
+.console-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(13, 79, 124, 0.12);
+}
+
+.console-field .ico {
+  flex: none;
+  color: var(--dim);
+}
+
+.console input {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  caret-color: var(--accent);
+}
+
+.console input::placeholder {
+  color: var(--dim);
+}
+
+.console input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.console input:focus-visible {
+  outline: none;
+}
+
+.readout {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background var(--dur) ease,
+    border-color var(--dur) ease,
+    color var(--dur) ease;
+}
+
+.btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn:active {
+  background: var(--accent-soft);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 9.5px;
+}
+
+.empty {
+  max-width: none;
+  margin-block: 0;
+  padding: 56px 0 64px;
+  border-block-end: 1px solid var(--rule);
+  text-align: center;
+}
+
+.empty-code {
+  display: inline-block;
+  padding: 4px 8px;
+  border: 1px solid var(--warn-rule);
+  border-radius: 2px;
+  background: var(--warn-soft);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+
+.empty h2 {
+  max-width: none;
+  margin: 18px 0 10px;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.empty p {
+  max-width: 52ch;
+  margin: 0 auto 22px;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.65;
   color: var(--muted);
 }
 
-/* Front-page standfirst: title left, intro copy right. */
+.empty-q {
+  color: var(--ink);
+}
+
+/* 9b. Settings: a bordered instrument panel of labelled rows, matching the
+   trace block of the reference design. */
+.settings-lede {
+  max-width: var(--measure);
+  margin-block: 1.15rem 0;
+}
+
+.panel {
+  max-width: var(--measure);
+  margin-block: 2rem 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--panel-2);
+}
+
+.panel-head,
+.panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.panel-head {
+  border-block-end: 1px solid var(--rule);
+}
+
+.panel-foot {
+  border-block-start: 1px solid var(--rule);
+}
+
+.panel-label {
+  color: var(--ink);
+}
+
+/* Label and control rows: a narrow label column, then the control and its
+   explanation. Same grid as the reference's spec table. */
+.spec {
+  display: grid;
+  margin: 0;
+  padding: 0 16px;
+}
+
+.spec > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 14px 0;
+  border-block-end: 1px solid var(--rule);
+}
+
+.spec > div:last-child {
+  border-block-end: 0;
+}
+
+.spec dt {
+  padding-block-start: 2px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.spec dd {
+  margin: 0;
+}
+
+/* Prose inside a spec row keeps the prose colour but drops to the small size
+   the panel uses, so the rows stay compact. */
+.spec dd p {
+  margin: 8px 0 0;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.spec dd p:first-child {
+  margin-block-start: 0;
+}
+
+.spec dd code {
+  font-size: 0.9em;
+}
+
+.spec select {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 14px;
+  min-width: 14rem;
+  max-width: 100%;
+}
+
+.spec select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* 9c. Parent-page tabs: the h2 groups of a page that opts in with
+   BODY_CLASS='tabs' render as a bar at the top of the pane. Article bodies do
+   not opt in, so their h2 sections stay as headings. */
+.tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: none;
+  margin: 1.4rem calc(-1 * var(--pad)) 0;
+  padding-inline: var(--pad);
+  border-block-end: 1px solid var(--rule);
+  background: var(--panel);
+}
+
+.tab {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 12px 16px;
+  margin-block-end: -1px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: none;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color var(--dur) ease,
+    background var(--dur) ease,
+    border-color var(--dur) ease;
+}
+
+.tab:hover {
+  color: var(--ink);
+  background: var(--panel-2);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--accent);
+  background: var(--bg);
+  border-block-end-color: var(--accent);
+}
+
+.tab[aria-selected="true"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Panels are not capped: the date rows inside must still bleed to the pane
+   edge. Text blocks keep the measure. */
+.tabpanel {
+  max-width: none;
+  margin-block: 0;
+}
+
+.tabpanel > :where(p, blockquote, pre, table, ul:not(:has(> li > time))) {
+  max-width: var(--measure);
+}
+
+.tabpanel > :first-child {
+  margin-block-start: 1.15rem;
+}
+
+/* 10. Front page blocks */
 .standfirst {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 1.5rem 2.5rem;
   align-items: start;
-  padding-block-end: 1.6rem;
-  border-block-end: 1px solid var(--rule);
+  padding-block: 46px 34px;
 }
 
 .standfirst h1 {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(2.1rem, 4.6vw, 3rem);
+  font-family: inherit;
+  font-size: clamp(2rem, 4.4vw, 2.875rem);
   font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.02em;
+  line-height: 1.06;
+  letter-spacing: -0.01em;
+  color: var(--ink);
   text-wrap: balance;
+}
+
+/* The title column is centered as a block: the circle, then the greeting. */
+.standfirst-intro {
+  text-align: center;
+}
+
+/* Headshot, masked to a circle. The source is square, so the mask costs no
+   crop; the file is a 512px webp and stays sharp up to a 256px box at 2x.
+   Auto inline margins keep the circle centered (text-align does not move a
+   block-level image). */
+.portrait {
+  display: block;
+  width: clamp(8.5rem, 20vw, 11rem);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto 1.15rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 50%;
+  background: var(--panel-2);
+  object-fit: cover;
 }
 
 .standfirst h1 em {
@@ -1027,25 +1738,173 @@ main li:has(> time) > a {
 
 .standfirst-copy {
   padding-inline-start: 1.5rem;
+  border-inline-start: 1px solid var(--rule);
 }
 
 .standfirst-copy p {
-  max-width: 34rem;
-  margin: 0 0 0.7rem;
-  font-size: 1.3rem;
-  line-height: 1.6;
-  color: var(--muted);
+  max-width: 62ch;
+  margin: 0 0 0.8rem;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--body);
 }
 
 .standfirst-copy p:last-child {
   margin-block-end: 0;
 }
 
-/* 8. Figures: thin frame, caption tight under the image. */
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 2.1rem 0.9rem;
+  padding-block-start: 0.7rem;
+  border-block-start: 1px solid var(--rule);
+}
+
+.section-head h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.section-head a {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-decoration: none;
+  border-block-end: 1px solid var(--rule);
+}
+
+.section-head a:hover {
+  color: var(--accent);
+  border-block-end-color: var(--accent);
+}
+
+/* Front-page cards: one tile per section. Each tile is a link, so the whole
+   block is clickable; the number matches the rail so the two agree. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  /* Equal rows, so a lone card in the last row matches the height of the
+     cards above it instead of collapsing to its own content. */
+  grid-auto-rows: 1fr;
+  gap: 1px;
+  padding: 0;
+  margin-block: 0;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.cards > li {
+  margin: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "idx name go"
+    "idx note go";
+  align-items: start;
+  gap: 2px 14px;
+  height: 100%;
+  padding: 18px 20px;
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+  border-block-end: 0;
+  transition:
+    background var(--dur) ease,
+    color var(--dur) ease;
+}
+
+.card:hover,
+.card:focus-visible {
+  background: var(--panel-2);
+}
+
+.card-idx {
+  grid-area: idx;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  padding-block-start: 3px;
+}
+
+.card-name {
+  grid-area: name;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+  transition: color var(--dur) ease;
+}
+
+.card:hover .card-name,
+.card:focus-visible .card-name {
+  color: var(--accent);
+}
+
+.card-note {
+  grid-area: note;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Year cards (recaps): the year is the title, so it takes the name slot and
+   the number column is dropped. */
+.card--year {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name go"
+    "note go";
+}
+
+.card--year .card-name {
+  font-family: var(--mono);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.card-go {
+  grid-area: go;
+  align-self: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent);
+  opacity: 0.5;
+  transition:
+    opacity var(--dur) ease,
+    transform var(--dur) ease;
+}
+
+.card:hover .card-go,
+.card:focus-visible .card-go {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+/* 11. Figures, code, footnotes, tables */
 main figure {
   display: table;
-  max-width: 100%;
-  margin-inline: auto;
+  margin-inline: 0;
 }
 
 main figure > a {
@@ -1054,8 +1913,7 @@ main figure > a {
 }
 
 main figure img {
-  margin-block: 0;
-  margin-inline: auto;
+  margin-inline: 0;
   border: 1px solid var(--rule);
   width: auto;
   height: auto;
@@ -1072,20 +1930,23 @@ main figcaption {
   font-size: 0.8rem;
   line-height: 1.45;
   color: var(--muted);
-  text-align: center;
+  text-align: left;
 }
 
 main figcaption p {
   margin-block: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
 }
 
 /* Opt-in flowing figures (<figure class="aside">, or aside-left /
    aside-right to fix a side): small, text wraps on roomy screens;
-   plain aside alternates sides; stacked and centered below 44rem. */
+   plain aside alternates sides; stacked below 44rem. */
 main figure:is(.aside, .aside-left, .aside-right) {
   max-width: 15rem;
   margin-block: 1rem;
-  margin-inline: auto;
+  margin-inline: 0;
 }
 
 @media (min-width: 44rem) {
@@ -1110,36 +1971,36 @@ main figure:is(.aside, .aside-left, .aside-right) {
   }
 }
 
-/* A floated figure must never trap the next section heading beside it. */
-main h2,
-main h3 {
-  clear: both;
-}
-
-/* 9. Code blocks */
 pre {
-  padding: 0.85rem 1rem;
+  max-width: 100%;
+  padding: 16px 18px;
   border: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  border-radius: 2px;
+  background: var(--code-bg);
   font-family: var(--mono);
   font-size: 0.78rem;
-  line-height: 1.55;
+  line-height: 1.6;
+  color: var(--ink);
   white-space: pre;
   overflow-x: auto;
-  max-width: 100%;
 }
 
 main pre[class*="language-"] {
-  font-size: 0.72rem;
-  line-height: 1.55;
+  font-size: 0.74rem;
+  line-height: 1.6;
 }
 
 :not(pre) > code {
+  padding: 1px 5px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--code-bg);
   font-family: var(--mono);
-  font-size: 0.88em;
+  font-size: 0.82em;
+  color: var(--accent-ink);
 }
 
-/* 10. Footnotes: inline refs are <sup id="fnref:N"><a href="#fn:N">,
+/* Footnotes: inline refs are <sup id="fnref:N"><a href="#fn:N">,
    definitions live in <section class="footnotes"><ol><li id="fn:N">. */
 sup[id^="fnref:"] {
   font-size: 0.75em;
@@ -1152,6 +2013,7 @@ sup[id^="fnref:"] a {
 }
 
 .footnotes {
+  max-width: var(--measure);
   margin-block-start: 2rem;
   padding-block-start: 1rem;
   border-block-start: 1px solid var(--rule);
@@ -1171,6 +2033,12 @@ sup[id^="fnref:"] a {
   margin-block: 0.35rem;
 }
 
+.footnotes p,
+.footnotes li {
+  font-size: inherit;
+  line-height: 1.7;
+}
+
 .footnotes li:target,
 sup[id^="fnref:"]:target {
   outline: 1px dotted currentcolor;
@@ -1182,9 +2050,9 @@ sup[id^="fnref:"]:target {
   white-space: nowrap;
 }
 
-/* 11. Tables */
 main table {
   width: 100%;
+  max-width: var(--measure);
   border-collapse: collapse;
   font-size: 0.92rem;
 }
@@ -1198,116 +2066,206 @@ main td {
   overflow-wrap: break-word;
 }
 
-/* 12. Bottom utility row: font and theme selectors, then the footer. */
-.utilities {
+/* 12. Key bar: keyboard hints, switchers, build stamp. */
+.keybar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1.5rem;
-  padding-block-start: 0.75rem;
+  gap: 18px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  overflow: hidden;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 3px 6px;
+  border: 1px solid var(--rule-strong);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.keybar-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .font-switcher-row,
-.theme-switcher-row {
+.theme-switcher-row,
+.size-switcher-row {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
 .font-switcher-label,
-.theme-switcher-label {
+.theme-switcher-label,
+.size-switcher-label {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-family: var(--sans);
-  font-size: 0.64rem;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 9px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--dim);
   white-space: nowrap;
 }
 
 .font-switcher-label select,
-.theme-switcher-label select {
-  font-family: var(--sans);
-  font-size: 0.7rem;
-  letter-spacing: 0;
-  text-transform: none;
+.theme-switcher-label select,
+.size-switcher-label select {
+  max-width: 9.5rem;
+  padding: 3px 4px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--bg);
   color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 0.15rem;
-  padding: 0.12rem 0.3rem;
-  max-width: 11rem;
-}
-
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.4rem 1.5rem;
-  padding-block-start: 0.75rem;
-  font-family: var(--sans);
-  font-size: 0.66rem;
-  letter-spacing: 0.05em;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted);
 }
 
-footer p {
-  margin: 0;
+.keybar-stamp {
+  white-space: nowrap;
 }
 
-footer a {
-  text-decoration: none;
+/* 13. Responsive */
+@media (max-width: 1100px) {
+  :root {
+    --pad: 36px;
+  }
 }
 
-/* 13. Narrow viewports */
-@media (max-width: 52rem) {
-  .masthead {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
+@media (max-width: 1000px) {
+  .statusbar .docmeta,
+  .statusbar .vrule {
+    display: none;
   }
 
   .standfirst {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.1rem;
-    align-items: start;
   }
 
   .standfirst-copy {
     padding-inline-start: 0;
     border-inline-start: 0;
   }
+}
 
-  .spread {
-    grid-template-columns: 1fr;
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .rail {
+    flex-direction: row;
+    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule-strong);
+    scrollbar-width: none;
+  }
+
+  .rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rail-head,
+  .rail-foot {
+    display: none;
+  }
+
+  .rail-nav {
+    flex-direction: row;
+    flex: 1 1 auto;
+  }
+
+  .nav-item {
+    grid-template-columns: auto auto;
+    gap: 9px;
+    min-height: 46px;
+    padding: 12px 16px;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+
+  .nav-item[aria-current="page"] {
+    background: none;
+    color: var(--accent);
+    box-shadow: none;
+    border-bottom-color: var(--accent);
+  }
+
+  .nav-item[aria-current="page"]:focus-visible {
+    outline-offset: -4px;
   }
 }
 
 @media (max-width: 40rem) {
-  body {
-    width: min(100% - 1.5rem, var(--sheet));
-    font-size: 1.125rem;
+  :root {
+    --pad: 20px;
   }
 
-  header h1 {
-    font-size: 1.3rem;
+  .statusbar {
+    gap: 12px;
+    padding: 0 14px;
   }
 
-  nav ul {
-    font-size: 0.66rem;
-    gap: 0.1rem 0.85rem;
+  .brand {
+    font-size: 14px;
+  }
+
+  .brand-sub,
+  .statusbar .status-text {
+    display: none;
   }
 
   main > h1 {
-    font-size: 1.75rem;
+    padding-block-start: 30px;
   }
 
   .standfirst h1 {
-    font-size: 2rem;
+    font-size: 1.9rem;
+  }
+
+  main li:has(> time) {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  main p,
+  main li {
+    font-size: 1.0625rem;
+    overflow-wrap: anywhere;
   }
 
   main table {
@@ -1328,54 +2286,79 @@ footer a {
   }
 
   main pre[class*="language-"] {
-    font-size: 0.66rem;
+    font-size: 0.68rem;
   }
 
-  .utilities {
-    justify-content: flex-start;
+  .keybar {
+    gap: 14px;
   }
 
-  /* Long URLs and code must not push the sheet wider than the viewport. */
-  main p,
-  main li {
-    overflow-wrap: anywhere;
+  .keybar .hint:nth-of-type(3),
+  .keybar .hint:nth-of-type(4),
+  .keybar .font-switcher-row,
+  .keybar-stamp {
+    display: none;
+  }
+
+  .font-switcher-label,
+  .theme-switcher-label,
+  .size-switcher-label {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .font-switcher-label select,
+  .theme-switcher-label select,
+  .size-switcher-label select {
+    font-size: 9px;
   }
 }
 
 @media (max-width: 28rem) {
   main li:has(> time) {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.05rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.15rem;
   }
 
   main li:has(> time) > time {
     white-space: normal;
-  }
-
-  .font-switcher-label,
-  .theme-switcher-label {
-    width: 100%;
-  }
-
-  .font-switcher-label select,
-  .theme-switcher-label select {
-    flex: 1;
-    max-width: none;
   }
 }
 
 /* 14. Dark theme: token swap only. */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #16130f;
-  --ink: #ece5d9;
-  --muted: #a1958a;
-  --rule: #2e2820;
-  --accent: #e08a5b;
+  --ground: #0b0d0f;
+  --bg: #14181b;
+  --panel: #191e22;
+  --panel-2: #1d2328;
+  --code-bg: #1b2126;
+  --rule: #2a3238;
+  --rule-strong: #465159;
+  --ink: #e8eef2;
+  --body: #c3ccd3;
+  --muted: #9aa6ae;
+  --dim: #84919a;
+  --accent: #6cb2e0;
+  --accent-ink: #93c9ee;
+  --accent-soft: #1b2831;
+  --ok: #4caf7d;
+  --ok-glow: rgba(76, 175, 125, 0.18);
+  --warn: #d9a05b;
+  --warn-soft: #241d14;
+  --warn-rule: #4a3a24;
 }
 
-/* Dark mode syntax colours come from the vendored official Okaidia theme
+html[data-theme="dark"] .console-field:focus-within {
+  box-shadow: 0 0 0 3px rgba(108, 178, 224, 0.18);
+}
+
+html[data-theme="dark"] .pane::-webkit-scrollbar-thumb,
+html[data-theme="dark"] main::-webkit-scrollbar-thumb {
+  background: var(--rule-strong);
+}
+
+/* Dark-mode syntax colours come from the vendored official Okaidia theme
    (prism-okaidia.css). Only the tokens of the Typst grammar added in prism.css
    have no Okaidia match; they keep their light-theme teal, which is unreadable
    on #272822, so they get a light variant here. */
@@ -1388,4 +2371,43 @@ html[data-theme="dark"] .token.math .token.operator {
 
 html[data-theme="dark"] .token.raw {
   color: #b0b0b0;
+}
+
+/* Print: unwrap the shell so the paper gets the document, not the chrome. */
+@media print {
+  body {
+    height: auto;
+    overflow: visible;
+    background: #ffffff;
+  }
+
+  .device {
+    display: block;
+    height: auto;
+    max-width: none;
+    border: 0;
+  }
+
+  .statusbar,
+  .rail,
+  .keybar,
+  .console {
+    display: none !important;
+  }
+
+  main {
+    overflow: visible;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
