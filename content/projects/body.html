@@ -15,6 +15,17 @@
       <span class="card-go" aria-hidden="true">&rarr;</span>
     </a>
   </li>
+
+  <li>
+    <a class="card" href="/projects/sensor-hmi/">
+      <span class="card-idx">02</span>
+      <span class="card-name">Sensor HMI</span>
+      <span class="card-note"
+        >Live Android sensor telemetry in the browser.</span
+      >
+      <span class="card-go" aria-hidden="true">&rarr;</span>
+    </a>
+  </li>
 </ul>
 
 <h2>Notes</h2>
@@ -22,4 +33,9 @@
   OfxHost is written in C++17 with Dear ImGui, runs on macOS, Linux, and
   Windows, and ships under the GPL version 3. I wrote about why it exists in
   <a href="/posts/2026-09-27-why-i-built-ofx-raw-host/">Why I built OfxHost</a>.
+</p>
+<p>
+  Sensor HMI is one HTML file. It reads a WebSocket stream from an Android phone
+  that runs <a href="https://github.com/umer0586/SensorServer">SensorServer</a>,
+  so the data never leaves the local network.
 </p>

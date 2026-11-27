@@ -1,6 +1,6 @@
 TITLE_FULL='Projects · Beago Cirius'
 PLAIN_TITLE='Projects'
-DESCRIPTION='Software I build and maintain: OfxHost, an OpenFX plugin host for still images.'
+DESCRIPTION='Software I build and maintain: OfxHost, an OpenFX plugin host for still images, and Sensor HMI, a browser dashboard for live Android sensor data.'
 CANONICAL='https://aaron.beago-cirius.ts.net/projects'
 OG_TYPE='website'
 LANG='en'

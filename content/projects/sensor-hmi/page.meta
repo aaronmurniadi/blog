@@ -1,0 +1,10 @@
+TITLE_FULL='Sensor HMI · Beago Cirius'
+PLAIN_TITLE='Sensor HMI'
+DESCRIPTION='Sensor HMI is a browser dashboard that plots live Android sensor data from a phone on the same network, streamed over a WebSocket served by the SensorServer app.'
+CANONICAL='https://aaron.beago-cirius.ts.net/projects/sensor-hmi'
+OG_TYPE='website'
+LANG='en'
+LOCALE='en'
+DATE='2026-11-27'
+SITEMAP=1
+BODY_CLASS='gallery'

@@ -5,11 +5,14 @@
 #
 # Scope: HTML sources only (content/**/body.html, templates/*.html).
 # public/ is build output (see .prettierignore) and is never formatted.
+# Vendored app bundles are shipped byte-identical and are not formatted either:
+# content/media/sensor-hmi/index.html is a single-file dashboard whose inline
+# CSS and JS prettier would rewrite for no benefit.
 # Shell files (build.sh, formatter.sh, page.meta) get a syntax check only.
 set -e
 cd "$(dirname "$0")"
 
-HTML_FILES=$(find content templates -name '*.html' | sort)
+HTML_FILES=$(find content templates -name '*.html' -not -path 'content/media/sensor-hmi/*' | sort)
 
 check_shell() {
     sh -n build.sh

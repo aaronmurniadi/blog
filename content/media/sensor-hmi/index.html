@@ -1,0 +1,2481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sensor HMI · Android telemetry</title>
+<style>
+  /* ============================================================
+     TOKENS
+     ============================================================ */
+  :root {
+    --bg: #0a0d11;
+    --panel: #0f1419;
+    --panel2: #141a21;
+    --rule: #232c36;
+    --rule2: #313d4a;
+    --ink: #e9eef4;
+    --ink2: #b6c2ce;
+    --dim: #8b98a6;
+    --ok: #3ddc84;
+    --warn: #ffb020;
+    --bad: #ff5d55;
+    --focus: #ffe066;
+    --sx: #6ee7c8;
+    --sy: #7db8ff;
+    --sz: #ffd166;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 16px/1.45 var(--sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .dim { color: var(--dim); }
+
+  button, input { font: inherit; color: inherit; }
+  button {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 8px 14px;
+    background: var(--panel2);
+    border: 1px solid var(--rule2);
+    border-radius: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+  }
+  button:hover:not(:disabled) { border-color: #4d5d6d; background: #182029; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  input {
+    min-height: 48px;
+    width: 100%;
+    padding: 8px 12px;
+    background: #0b1015;
+    border: 1px solid var(--rule2);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  h2 { margin: 0; }
+
+  /* ============================================================
+     SHELL — fixed rows, page body scrolls internally
+     ============================================================ */
+  .shell {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  /* ============================================================
+     HEADER
+     ============================================================ */
+  .hdr {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .statebox {
+    grid-column: span 3;
+    min-width: 0;
+    padding: 6px 12px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--rule2);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+  }
+  .statebox[data-cls="ok"] { border-top-color: var(--ok); }
+  .statebox[data-cls="warn"] { border-top-color: var(--warn); }
+  .statebox[data-cls="bad"] { border-top-color: var(--bad); }
+  .statebox[data-cls="ok"] .state-word { color: var(--ok); }
+  .statebox[data-cls="warn"] .state-word { color: var(--warn); }
+  .statebox[data-cls="bad"] .state-word { color: var(--bad); }
+  .state-word {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(28px, 3.1vw, 44px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: .01em;
+    white-space: nowrap;
+  }
+  .state-sub { font-size: 14px; color: var(--ink2); }
+
+  .metrics {
+    grid-column: span 6;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+  }
+  .metric {
+    min-width: 0;
+    padding: 6px 10px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .metric .k {
+    font-size: 13px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .metric .v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(18px, 1.6vw, 23px);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .target {
+    grid-column: span 3;
+    min-width: 0;
+    padding: 6px 10px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+  }
+  .target .k {
+    font-size: 13px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .target .v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 2px 8px;
+    border: 1px solid var(--warn);
+    border-radius: 3px;
+    color: var(--warn);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .05em;
+  }
+  .badge[hidden] { display: none; }
+
+  /* ============================================================
+     PAGE TABS
+     ============================================================ */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tab {
+    grid-column: span 3;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: flex-start;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-size: 16px;
+  }
+  .tab .no { font-family: var(--mono); font-size: 14px; color: var(--dim); }
+  .tab[aria-selected="true"] {
+    background: var(--panel2);
+    border-color: var(--rule2);
+    box-shadow: inset 0 -3px 0 var(--ink);
+    font-weight: 700;
+  }
+  .tab[aria-selected="true"] .no { color: var(--ink); }
+
+  /* ============================================================
+     PAGE BODY
+     ============================================================ */
+  .body { position: relative; min-height: 0; overflow: hidden; }
+  .page {
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px;
+    align-content: start;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+  }
+  .page[hidden] { display: none !important; }
+  /* Pages with fixed rows size to the viewport so charts fill their cards. */
+  #page1 { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+  #page2 { grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); align-content: stretch; }
+  #page3 { grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr); align-content: stretch; }
+  #page3 .chartbox { min-height: 70px; }
+  .span3 { grid-column: span 3; }
+  .span4 { grid-column: span 4; }
+  .span5 { grid-column: span 5; }
+  .span6 { grid-column: span 6; }
+  .span7 { grid-column: span 7; }
+  .span8 { grid-column: span 8; }
+  .span12 { grid-column: span 12; }
+
+  .card {
+    min-width: 0;
+    min-height: 0;
+    padding: 10px 12px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card-h {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .card-h h2 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--ink2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .st {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    white-space: nowrap;
+    color: var(--dim);
+  }
+  .st[data-cls="ok"] { color: var(--ok); }
+  .st[data-cls="warn"] { color: var(--warn); }
+  .st[data-cls="bad"] { color: var(--bad); }
+
+  /* vector readouts */
+  .xyz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ax {
+    min-width: 0;
+    padding-left: 8px;
+    border-left: 1px solid var(--rule2);
+    display: flex;
+    flex-direction: column;
+  }
+  .ax-l { font-family: var(--mono); font-size: 13px; color: var(--dim); }
+  .ax-v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(16px, 1.45vw, 21px);
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .magrow { display: flex; align-items: baseline; gap: 8px; }
+  .mag-l { font-family: var(--mono); font-size: 13px; color: var(--dim); }
+  .mag-v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(17px, 1.6vw, 23px);
+    font-weight: 700;
+  }
+  .unit { font-size: 14px; color: var(--dim); }
+
+  .chartbox { position: relative; flex: 1 1 auto; min-height: 104px; border-top: 1px solid var(--rule); padding-top: 6px; }
+  .chartbox canvas { position: absolute; inset: 6px 0 0 0; width: 100%; height: calc(100% - 6px); display: block; }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink2);
+    flex-wrap: wrap;
+  }
+  .legend .sw { display: inline-block; width: 10px; height: 2px; margin-right: 5px; vertical-align: 3px; }
+  .legend .sp { flex: 1 1 auto; }
+
+  .card-f {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    color: var(--ink2);
+  }
+  .card-f span { white-space: nowrap; }
+
+  /* scalars */
+  .scalar { display: flex; align-items: baseline; gap: 8px; }
+  .scalar .v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(30px, 3vw, 44px);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .scalar .u { font-size: 16px; color: var(--dim); }
+  .scalar-note { margin: 0; font-size: 14px; color: var(--ink2); }
+
+  /* attitude */
+  .angles { display: flex; flex-direction: column; }
+  .angle-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .angle-row:last-child { border-bottom: 0; }
+  .angle-k { font-family: var(--mono); font-size: 14px; color: var(--dim); }
+  .angle-v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(22px, 2.1vw, 30px);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .angle-u { font-size: 14px; color: var(--dim); margin-left: 4px; }
+  .quatline {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    color: var(--ink2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wirebox { position: relative; flex: 1 1 auto; min-height: 150px; }
+  .wirebox canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .steps { display: flex; align-items: baseline; gap: 8px; }
+  .steps .v {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(38px, 3.6vw, 54px);
+    font-weight: 700;
+    line-height: 1;
+  }
+  .steps .u { font-size: 14px; color: var(--dim); }
+
+  .bar {
+    position: relative;
+    height: 10px;
+    background: #0b1015;
+    border: 1px solid var(--rule2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--sy); }
+  .barlbl {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--dim);
+  }
+
+  /* ============================================================
+     PAGE 04 — LINK
+     ============================================================ */
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .field label {
+    font-size: 13px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .formrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .btn-primary { background: #14301f; border-color: #2c6b45; color: #b7f3cd; font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { background: #183a26; border-color: #3d8a5b; }
+  .btn-danger { background: #331413; border-color: #7a3733; color: #ffc9c5; font-weight: 700; }
+  .btn-danger:hover:not(:disabled) { background: #3d1a18; border-color: #9a4640; }
+  .note { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ink2); }
+  .note b { color: var(--ink); }
+
+  .tblwrap { flex: 1 1 auto; min-height: 140px; overflow: auto; border-top: 1px solid var(--rule); }
+  table { border-collapse: collapse; width: 100%; }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--rule2);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; }
+  .ch-name { display: block; font-size: 15px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-type {
+    display: block;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tgl { min-height: 48px; min-width: 64px; padding: 6px 10px; font-family: var(--mono); font-size: 14px; font-weight: 700; }
+  .tgl[aria-checked="true"] { background: #14301f; border-color: #2c6b45; color: #b7f3cd; }
+
+  pre.raw {
+    margin: 0;
+    flex: 1 1 auto;
+    min-height: 110px;
+    overflow: auto;
+    padding: 8px;
+    background: #0a0f14;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink2);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .counters { display: flex; gap: 16px; flex-wrap: wrap; font-family: var(--mono); font-size: 14px; color: var(--ink2); }
+  .counters b { color: var(--ink); }
+
+  .loglist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 110px;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+  }
+  .loglist li {
+    display: grid;
+    grid-template-columns: 78px 104px minmax(0, 1fr);
+    gap: 8px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--ink2);
+  }
+  .loglist .t { color: var(--dim); }
+  .loglist .g { font-weight: 700; white-space: nowrap; }
+  .loglist .m { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ============================================================
+     BOTTOM EVENT STRIP
+     ============================================================ */
+  .strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .ev {
+    min-width: 0;
+    padding: 5px 8px;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+  }
+  .ev .head { display: flex; justify-content: space-between; gap: 6px; }
+  .ev .t { font-family: var(--mono); font-size: 13px; color: var(--dim); }
+  .ev .g { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+  .ev .m {
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--ink2);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .g-ok { color: var(--ok); }
+  .g-warn { color: var(--warn); }
+  .g-bad { color: var(--bad); }
+  .g-info { color: var(--ink2); }
+
+  /* ============================================================
+     SETUP GUIDE + SECURE-CONTEXT NOTICE
+     ============================================================ */
+  .target .btn-help { min-height: 34px; padding: 4px 10px; font-size: 13px; align-self: flex-start; }
+  .secwarn {
+    grid-column: span 12;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #1d1608;
+    border: 1px solid var(--warn);
+    border-left-width: 4px;
+    border-radius: 4px;
+  }
+  .secwarn[hidden] { display: none; }
+  .secwarn .w-ico {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--warn);
+    font-size: 20px;
+  }
+  .secwarn p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--ink); flex: 1 1 auto; min-width: 0; }
+  .secwarn .btn-help { flex: 0 0 auto; }
+
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(4, 6, 9, 0.78);
+  }
+  .modal[hidden] { display: none; }
+  .modal-card {
+    width: min(820px, 100%);
+    max-height: 86vh;
+    overflow: auto;
+    padding: 20px 24px 24px;
+    background: var(--panel);
+    border: 1px solid var(--rule2);
+    border-radius: 6px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  }
+  .modal-h {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 4px;
+  }
+  .modal-h h2 { font-size: 22px; }
+  .modal-card h3 {
+    margin: 20px 0 6px;
+    font-size: 14px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .modal-card ol, .modal-card ul { margin: 0; padding-left: 1.4em; }
+  .modal-card li { margin: 8px 0; font-size: 16px; line-height: 1.45; color: var(--ink2); }
+  .modal-card li b { color: var(--ink); }
+  .modal-card a { color: var(--sx); text-underline-offset: 2px; }
+  .modal-card code {
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 1px 5px;
+    background: var(--panel2);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    color: var(--ink);
+  }
+  .modal-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .modal-foot .sp { flex: 1 1 auto; }
+  .modal-foot .credit { font-size: 14px; color: var(--dim); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      transition: none !important;
+      animation: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============================================================
+       REGION: STATUS HEADER (always visible)
+       ============================================================ -->
+  <header class="hdr" aria-label="Link status">
+    <div class="statebox" id="statebox" data-cls="bad">
+      <span class="state-word" id="linkState" role="status" aria-live="polite">■ OFFLINE</span>
+      <span class="state-sub" id="linkSub">link not started</span>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">
+        <span class="k">Channels</span>
+        <span class="v num" id="mChannels">0 / 0</span>
+      </div>
+      <div class="metric">
+        <span class="k">Messages</span>
+        <span class="v num" id="mMessages">0</span>
+      </div>
+      <div class="metric">
+        <span class="k">Rate</span>
+        <span class="v num" id="mRate">0 /s</span>
+      </div>
+      <div class="metric">
+        <span class="k">Uptime</span>
+        <span class="v num" id="mUptime">00:00</span>
+      </div>
+    </div>
+
+    <div class="target">
+      <span class="k">Target</span>
+      <span class="v" id="mTarget">not set</span>
+      <span class="badge" id="demoBadge" hidden>DEMO DATA</span>
+      <button id="btnHelp" class="btn-help" type="button">Setup guide</button>
+    </div>
+
+    <div class="secwarn" id="secWarn" hidden>
+      <span class="w-ico" aria-hidden="true">!</span>
+      <p>
+        This page is served over HTTPS, so some browsers refuse to open a plain
+        <code>ws://</code> socket to your phone. Chrome and Edge allow it with a warning;
+        Firefox and Safari block it. Save the page and open it from disk if the link stays
+        silent.
+      </p>
+      <button id="secWarnHelp" class="btn-help" type="button">How to connect</button>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       REGION: PAGE SELECTOR
+       ============================================================ -->
+  <nav class="tabs" role="tablist" aria-label="Pages">
+    <button class="tab" role="tab" id="tab1" data-page="1" aria-selected="true" aria-controls="page1">
+      <span class="no num">01</span><span>MOTION</span>
+    </button>
+    <button class="tab" role="tab" id="tab2" data-page="2" aria-selected="false" aria-controls="page2">
+      <span class="no num">02</span><span>ATTITUDE</span>
+    </button>
+    <button class="tab" role="tab" id="tab3" data-page="3" aria-selected="false" aria-controls="page3">
+      <span class="no num">03</span><span>ENVIRONMENT</span>
+    </button>
+    <button class="tab" role="tab" id="tab4" data-page="4" aria-selected="false" aria-controls="page4">
+      <span class="no num">04</span><span>LINK</span>
+    </button>
+  </nav>
+
+  <main class="body">
+
+    <!-- ============================================================
+         PAGE 01 — MOTION
+         Three vector cards: acceleration, angular rate, magnetic field.
+         ============================================================ -->
+    <section class="page" id="page1" data-page="1" role="tabpanel" aria-labelledby="tab1">
+
+      <article class="card span4" data-ch="android.sensor.accelerometer">
+        <div class="card-h">
+          <h2>Accelerometer</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="xyz">
+          <div class="ax"><span class="ax-l">X</span><span class="ax-v" data-f="x">—</span></div>
+          <div class="ax"><span class="ax-l">Y</span><span class="ax-v" data-f="y">—</span></div>
+          <div class="ax"><span class="ax-l">Z</span><span class="ax-v" data-f="z">—</span></div>
+        </div>
+        <div class="magrow">
+          <span class="mag-l">|V|</span>
+          <span class="mag-v" data-f="mag">—</span>
+          <span class="unit">m/s²</span>
+        </div>
+        <div class="chartbox"><canvas data-chart="android.sensor.accelerometer" aria-label="Accelerometer X Y Z, last 10 seconds"></canvas></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--sx)"></i>X</span>
+          <span><i class="sw" style="background:var(--sy)"></i>Y</span>
+          <span><i class="sw" style="background:var(--sz)"></i>Z</span>
+          <span class="sp"></span>
+          <span class="dim">10 s window</span>
+        </div>
+        <div class="card-f">
+          <span data-f="count">0 samples</span>
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span4" data-ch="android.sensor.gyroscope">
+        <div class="card-h">
+          <h2>Gyroscope</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="xyz">
+          <div class="ax"><span class="ax-l">X</span><span class="ax-v" data-f="x">—</span></div>
+          <div class="ax"><span class="ax-l">Y</span><span class="ax-v" data-f="y">—</span></div>
+          <div class="ax"><span class="ax-l">Z</span><span class="ax-v" data-f="z">—</span></div>
+        </div>
+        <div class="magrow">
+          <span class="mag-l">|V|</span>
+          <span class="mag-v" data-f="mag">—</span>
+          <span class="unit">rad/s</span>
+        </div>
+        <div class="chartbox"><canvas data-chart="android.sensor.gyroscope" aria-label="Gyroscope X Y Z, last 10 seconds"></canvas></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--sx)"></i>X</span>
+          <span><i class="sw" style="background:var(--sy)"></i>Y</span>
+          <span><i class="sw" style="background:var(--sz)"></i>Z</span>
+          <span class="sp"></span>
+          <span class="dim">10 s window</span>
+        </div>
+        <div class="card-f">
+          <span data-f="count">0 samples</span>
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span4" data-ch="android.sensor.magnetic_field">
+        <div class="card-h">
+          <h2>Magnetometer</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="xyz">
+          <div class="ax"><span class="ax-l">X</span><span class="ax-v" data-f="x">—</span></div>
+          <div class="ax"><span class="ax-l">Y</span><span class="ax-v" data-f="y">—</span></div>
+          <div class="ax"><span class="ax-l">Z</span><span class="ax-v" data-f="z">—</span></div>
+        </div>
+        <div class="magrow">
+          <span class="mag-l">|V|</span>
+          <span class="mag-v" data-f="mag">—</span>
+          <span class="unit">µT</span>
+        </div>
+        <div class="chartbox"><canvas data-chart="android.sensor.magnetic_field" aria-label="Magnetometer X Y Z, last 10 seconds"></canvas></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--sx)"></i>X</span>
+          <span><i class="sw" style="background:var(--sy)"></i>Y</span>
+          <span><i class="sw" style="background:var(--sz)"></i>Z</span>
+          <span class="sp"></span>
+          <span class="dim">10 s window</span>
+        </div>
+        <div class="card-f">
+          <span data-f="count">0 samples</span>
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================================================
+         PAGE 02 — ATTITUDE
+         Quaternion angles, wireframe indicator, gravity/linear, gait.
+         ============================================================ -->
+    <section class="page" id="page2" data-page="2" role="tabpanel" aria-labelledby="tab2" hidden>
+
+      <article class="card span4" data-ch="android.sensor.rotation_vector">
+        <div class="card-h">
+          <h2>Attitude angles</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="angles">
+          <div class="angle-row">
+            <span class="angle-k">ROLL</span>
+            <span><span class="angle-v" data-f="roll">—</span><span class="angle-u">°</span></span>
+          </div>
+          <div class="angle-row">
+            <span class="angle-k">PITCH</span>
+            <span><span class="angle-v" data-f="pitch">—</span><span class="angle-u">°</span></span>
+          </div>
+          <div class="angle-row">
+            <span class="angle-k">YAW</span>
+            <span><span class="angle-v" data-f="yaw">—</span><span class="angle-u">°</span></span>
+          </div>
+        </div>
+        <div class="quatline" data-f="quat">q —</div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span5" id="wireCard" data-ch="android.sensor.rotation_vector">
+        <div class="card-h">
+          <h2>Orientation indicator</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="wirebox"><canvas id="wire" aria-label="Rotated body box and axis triad"></canvas></div>
+        <div class="legend">
+          <span><i class="sw" style="background:var(--sx)"></i>X</span>
+          <span><i class="sw" style="background:var(--sy)"></i>Y</span>
+          <span><i class="sw" style="background:var(--sz)"></i>Z</span>
+          <span class="sp"></span>
+          <span class="dim" data-f="heading">heading —</span>
+        </div>
+      </article>
+
+      <article class="card span3" data-ch="android.sensor.step_counter">
+        <div class="card-h">
+          <h2>Step counter</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="steps">
+          <span class="v" data-f="value">—</span>
+          <span class="u">steps</span>
+        </div>
+        <div class="angle-row">
+          <span class="angle-k">TILT</span>
+          <span class="st" data-f="tilt" data-cls="idle">LEVEL</span>
+        </div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span6" data-ch="android.sensor.gravity">
+        <div class="card-h">
+          <h2>Gravity</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="xyz">
+          <div class="ax"><span class="ax-l">X</span><span class="ax-v" data-f="x">—</span></div>
+          <div class="ax"><span class="ax-l">Y</span><span class="ax-v" data-f="y">—</span></div>
+          <div class="ax"><span class="ax-l">Z</span><span class="ax-v" data-f="z">—</span></div>
+        </div>
+        <div class="magrow">
+          <span class="mag-l">|V|</span>
+          <span class="mag-v" data-f="mag">—</span>
+          <span class="unit">m/s²</span>
+        </div>
+        <div class="bar"><span data-bar="android.sensor.gravity"></span></div>
+        <div class="barlbl"><span>0</span><span>20 m/s²</span></div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span6" data-ch="android.sensor.linear_acceleration">
+        <div class="card-h">
+          <h2>Linear acceleration</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="xyz">
+          <div class="ax"><span class="ax-l">X</span><span class="ax-v" data-f="x">—</span></div>
+          <div class="ax"><span class="ax-l">Y</span><span class="ax-v" data-f="y">—</span></div>
+          <div class="ax"><span class="ax-l">Z</span><span class="ax-v" data-f="z">—</span></div>
+        </div>
+        <div class="magrow">
+          <span class="mag-l">|V|</span>
+          <span class="mag-v" data-f="mag">—</span>
+          <span class="unit">m/s²</span>
+        </div>
+        <div class="bar"><span data-bar="android.sensor.linear_acceleration"></span></div>
+        <div class="barlbl"><span>0</span><span>20 m/s²</span></div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================================================
+         PAGE 03 — ENVIRONMENT
+         Light, proximity, pressure with slow window, three temperatures.
+         ============================================================ -->
+    <section class="page" id="page3" data-page="3" role="tabpanel" aria-labelledby="tab3" hidden>
+
+      <article class="card span3" data-ch="android.sensor.light">
+        <div class="card-h">
+          <h2>Ambient light</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">lx</span>
+        </div>
+        <p class="scalar-note">TMD2725. Sampled on change; a dark workshop reads in the tens of lux.</p>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span3" data-ch="android.sensor.proximity">
+        <div class="card-h">
+          <h2>Proximity</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">cm</span>
+        </div>
+        <p class="scalar-note">TMD2725 wake-up sensor. Reported distance is quantised by the vendor HAL.</p>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span6" data-ch="android.sensor.pressure">
+        <div class="card-h">
+          <h2>Barometric pressure</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">hPa</span>
+          <span class="dim num" data-f="hz">— Hz</span>
+        </div>
+        <div class="chartbox"><canvas data-chart="android.sensor.pressure" aria-label="Pressure sparkline, last 60 seconds, 2 hPa span"></canvas></div>
+        <p class="scalar-note">Pressure moves slowly, so this chart uses a <b>60 s</b> window and a fixed 2 hPa span. A 10 s window would show only sensor noise.</p>
+        <div class="card-f">
+          <span data-f="count">0 samples</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span4" data-ch="com.google.sensor.pressure_temp">
+        <div class="card-h">
+          <h2>BMP380 temperature</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">°C</span>
+        </div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span4" data-ch="com.google.sensor.gyro_temperature">
+        <div class="card-h">
+          <h2>BMI160 temperature</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">°C</span>
+        </div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+
+      <article class="card span4" data-ch="com.google.sensor.magnetometer_temp">
+        <div class="card-h">
+          <h2>LIS2MDL temperature</h2>
+          <span class="st" data-f="state">IDLE</span>
+        </div>
+        <div class="scalar">
+          <span class="v" data-f="value">—</span>
+          <span class="u">°C</span>
+        </div>
+        <div class="card-f">
+          <span data-f="hz">— Hz</span>
+          <span data-f="acc">ACC —</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================================================
+         PAGE 04 — LINK
+         Connection form, subscription table, raw inspector, event log.
+         ============================================================ -->
+    <section class="page" id="page4" data-page="4" role="tabpanel" aria-labelledby="tab4" hidden>
+
+      <article class="card span4">
+        <div class="card-h"><h2>Connection</h2><span class="st" id="formState" data-cls="bad">OFFLINE</span></div>
+        <div class="field">
+          <label for="hostInput">Host</label>
+          <input id="hostInput" type="text" value="" placeholder="device hostname or IP" autocomplete="off" spellcheck="false" inputmode="text">
+        </div>
+        <div class="field">
+          <label for="wsPortInput">WebSocket port</label>
+          <input id="wsPortInput" type="number" min="1" max="65535" step="1" value="8080" inputmode="numeric">
+        </div>
+        <div class="btnrow">
+          <button id="btnConnect" class="btn-primary">Connect</button>
+          <button id="btnDisconnect" class="btn-danger" disabled>Disconnect</button>
+        </div>
+        <div class="btnrow">
+          <button id="btnGuide" class="btn-primary" type="button">Setup guide</button>
+        </div>
+        <p class="note">
+          Enter the device host and port, then Connect. No address is prefilled, and no
+          channel opens until you connect. Without a target the page runs on simulated
+          data and says so in the header. The setup guide covers the phone app, the
+          port, and the browser block on <code>ws://</code>.
+        </p>
+      </article>
+
+      <article class="card span8">
+        <div class="card-h"><h2>Subscribed channels</h2><span class="st" id="tblState">0 / 0</span></div>
+        <div class="tblwrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Channel</th>
+                <th scope="col">State</th>
+                <th scope="col">Msgs</th>
+                <th scope="col">Last Δ</th>
+                <th scope="col">Hz</th>
+                <th scope="col">Sub</th>
+              </tr>
+            </thead>
+            <tbody id="tblBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card span5">
+        <div class="card-h"><h2>Raw inspector</h2><span class="st" id="rawMeta">no message yet</span></div>
+        <pre class="raw" id="rawBox">—</pre>
+        <div class="counters">
+          <span>Dropped: <b id="cDropped">0</b></span>
+          <span>Rejected: <b id="cRejected">0</b></span>
+        </div>
+      </article>
+
+      <article class="card span7">
+        <div class="card-h"><h2>Event log</h2><span class="st" id="logCount">0 events</span></div>
+        <ul class="loglist" id="logList" aria-label="Event log"></ul>
+      </article>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       REGION: BOTTOM EVENT STRIP (always visible, newest first)
+       ============================================================ -->
+  <footer class="strip" id="strip" aria-label="Last five events"></footer>
+</div>
+
+<!-- ============================================================
+     REGION: SETUP GUIDE (modal window, first visit + button)
+     Install the phone app, read the address, then connect.
+     ============================================================ -->
+<div class="modal" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card">
+    <div class="modal-h">
+      <h2 id="helpTitle">Connect your phone</h2>
+      <button id="helpClose" class="btn-help" type="button">Close</button>
+    </div>
+    <p class="note" style="font-size: 16px">
+      This page reads sensors from an Android phone that runs a small WebSocket server.
+      Nothing is installed on this computer, and no account is needed. The phone and this
+      computer must be on the same Wi-Fi network.
+    </p>
+
+    <h3>What you need</h3>
+    <ol>
+      <li>
+        An Android phone, version 6.0 or newer, with working sensors.
+      </li>
+      <li>
+        The <b>SensorServer</b> app by Umer Farooq. It is free and open source under
+        GPL-3.0. Install it from
+        <a href="https://f-droid.org/packages/github.umer0586.sensorserver/" rel="noopener">F-Droid</a>
+        or download the APK from
+        <a href="https://github.com/umer0586/SensorServer/releases" rel="noopener">GitHub releases</a>.
+      </li>
+    </ol>
+
+    <h3>Step 1, install and start the app</h3>
+    <ol>
+      <li>Install SensorServer, then open it.</li>
+      <li>Tap <b>Start</b>. The app starts its WebSocket server and shows its address.</li>
+      <li>
+        Read the address on the screen. It looks like <code>192.168.1.7:8080</code>.
+        Keep the port number. The default port is <code>8080</code>, but it can change
+        each time the server starts.
+      </li>
+    </ol>
+
+    <h3>Step 2, enable the HTTP server (optional, for a browser check)</h3>
+    <ol>
+      <li>Open the app drawer menu and turn on <b>Test in a Web Browser</b>.</li>
+      <li>
+        The app now also serves a web page on port <code>9090</code> and shows an address
+        such as <code>http://192.168.1.7:9090</code>.
+      </li>
+      <li>
+        Open that address in a browser on this computer. If the sensor list appears, the
+        network path works and this dashboard will connect too. This page does not use the
+        HTTP server itself: browsers block reads from it across origins, so only the
+        WebSocket stream is used.
+      </li>
+    </ol>
+
+    <h3>Step 3, connect this page</h3>
+    <ol>
+      <li>Open page <b>04 LINK</b>.</li>
+      <li>Type the phone address in <b>Host</b>. Do not add <code>http://</code> or a path.</li>
+      <li>Set <b>WebSocket port</b> to the port the app shows. Default is <code>8080</code>.</li>
+      <li>Press <b>Connect</b>. The header turns from DEMO to STREAMING when data arrives.</li>
+      <li>
+        To share a prepared link, add the target to the URL:
+        <code>?host=192.168.1.7&amp;port=8080</code>. The page then connects on load.
+      </li>
+    </ol>
+
+    <h3>If nothing connects</h3>
+    <ul>
+      <li>
+        <b>The page runs over HTTPS.</b> Firefox and Safari block a plain
+        <code>ws://</code> socket from an HTTPS page. Chrome and Edge allow it with a
+        console warning. Use Chrome or Edge, or save this file and open it from disk:
+        a file on disk has no such block.
+      </li>
+      <li>Check that both devices are on the same network, and not on a guest network.</li>
+      <li>Read the address again after the phone reconnects. Routers change IP addresses.</li>
+      <li>Keep the app in the foreground. Some phones pause the server with the screen off.</li>
+      <li>Allow the app on the phone firewall, and check that the port is not blocked.</li>
+    </ul>
+
+    <div class="modal-foot">
+      <a class="btn-help" href="index.html" download="sensor-hmi.html">Save this page</a>
+      <a class="btn-help" href="https://github.com/umer0586/SensorServer" rel="noopener">SensorServer source</a>
+      <span class="sp"></span>
+      <span class="credit">Sensor data from SensorServer, GPL-3.0, by Umer Farooq.</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============================================================
+     MODULE: CATALOG
+     Embedded sensor list used by the link form and page cards.
+     ============================================================ */
+  var CATALOG = [
+    { name: "BMI160 Accelerometer", short: "ACCELEROMETER", type: "android.sensor.accelerometer", kind: "vector", page: 1, dp: 3, unit: "m/s²" },
+    { name: "BMI160 Gyroscope", short: "GYROSCOPE", type: "android.sensor.gyroscope", kind: "vector", page: 1, dp: 3, unit: "rad/s" },
+    { name: "LIS2MDL Magnetometer", short: "MAGNETOMETER", type: "android.sensor.magnetic_field", kind: "vector", page: 1, dp: 3, unit: "µT" },
+    { name: "Rotation Vector Sensor", short: "ROTATION VECTOR", type: "android.sensor.rotation_vector", kind: "quat", page: 2, dp: 3, unit: "quat" },
+    { name: "Gravity Sensor", short: "GRAVITY", type: "android.sensor.gravity", kind: "vector", page: 2, dp: 3, unit: "m/s²" },
+    { name: "Linear Acceleration Sensor", short: "LINEAR ACCEL", type: "android.sensor.linear_acceleration", kind: "vector", page: 2, dp: 3, unit: "m/s²" },
+    { name: "Step Counter", short: "STEP COUNTER", type: "android.sensor.step_counter", kind: "count", page: 2, dp: 0, unit: "steps" },
+    { name: "Tilt Sensor", short: "TILT", type: "android.sensor.tilt_detector", kind: "flag", page: 2, dp: 0, unit: "" },
+    { name: "TMD2725 Ambient Light", short: "AMBIENT LIGHT", type: "android.sensor.light", kind: "scalar", page: 3, dp: 0, unit: "lx" },
+    { name: "TMD2725 Proximity (wake-up)", short: "PROXIMITY", type: "android.sensor.proximity", kind: "scalar", page: 3, dp: 1, unit: "cm" },
+    { name: "BMP380 Barometer", short: "PRESSURE", type: "android.sensor.pressure", kind: "scalar", page: 3, dp: 2, unit: "hPa" },
+    { name: "BMP380 Temperature", short: "BMP380 TEMP", type: "com.google.sensor.pressure_temp", kind: "scalar", page: 3, dp: 2, unit: "°C" },
+    { name: "BMI160 Temperature", short: "BMI160 TEMP", type: "com.google.sensor.gyro_temperature", kind: "scalar", page: 3, dp: 2, unit: "°C" },
+    { name: "LIS2MDL Temperature", short: "LIS2MDL TEMP", type: "com.google.sensor.magnetometer_temp", kind: "scalar", page: 3, dp: 2, unit: "°C" },
+    { name: "Game Rotation Vector Sensor", short: "GAME ROT VECTOR", type: "android.sensor.game_rotation_vector", kind: "quat", page: 4, dp: 3, unit: "quat" },
+    { name: "Geomagnetic Rotation Vector Sensor", short: "GEOMAG ROT VECTOR", type: "android.sensor.geomagnetic_rotation_vector", kind: "quat", page: 4, dp: 3, unit: "quat" },
+    { name: "Orientation Sensor", short: "ORIENTATION", type: "android.sensor.orientation", kind: "vector", page: 4, dp: 1, unit: "deg" },
+    { name: "Device Orientation", short: "DEVICE ORIENT", type: "android.sensor.device_orientation", kind: "vector", page: 4, dp: 1, unit: "deg" },
+    { name: "Step Detector", short: "STEP DETECTOR", type: "android.sensor.step_detector", kind: "flag", page: 4, dp: 0, unit: "" },
+    { name: "BMI160 Gyroscope Uncalibrated", short: "GYRO UNCAL", type: "android.sensor.gyroscope_uncalibrated", kind: "vector", page: 4, dp: 3, unit: "rad/s" },
+    { name: "BMI160 Accelerometer Uncalibrated", short: "ACCEL UNCAL", type: "android.sensor.accelerometer_uncalibrated", kind: "vector", page: 4, dp: 3, unit: "m/s²" },
+    { name: "LIS2MDL Magnetometer Uncalibrated", short: "MAG UNCAL", type: "android.sensor.magnetic_field_uncalibrated", kind: "vector", page: 4, dp: 3, unit: "µT" }
+  ];
+
+  /* Sensors subscribed by default when page 04 is open. */
+  var DEFAULT_SUBSCRIBED = [
+    "android.sensor.accelerometer",
+    "android.sensor.gyroscope",
+    "android.sensor.magnetic_field",
+    "android.sensor.rotation_vector",
+    "android.sensor.gravity",
+    "android.sensor.linear_acceleration",
+    "android.sensor.step_counter",
+    "android.sensor.tilt_detector",
+    "android.sensor.light",
+    "android.sensor.proximity",
+    "android.sensor.pressure"
+  ];
+
+  var HISTORY = 600;            /* bounded ring buffer per channel */
+  var OPEN_TIMEOUT = 4000;      /* ms before an unopened socket is abandoned */
+  var BACKOFF = [1000, 2000, 4000, 8000];
+  var MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+  /* ============================================================
+     MODULE: STATE
+     ============================================================ */
+  var state = {
+    host: "",
+    wsPort: 8080,
+    intent: false,
+    secureWarned: false,
+    page: 1,
+    startedAt: performance.now(),
+    channels: {},
+    totalMessages: 0,
+    rateCount: 0,
+    rate: 0,
+    dropped: 0,
+    rejected: 0,
+    events: [],
+    lastRaw: null,
+    reduceMotion: false
+  };
+
+  var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  state.reduceMotion = mq.matches;
+  if (mq.addEventListener) {
+    mq.addEventListener("change", function (e) { state.reduceMotion = e.matches; });
+  }
+
+  function el(id) { return document.getElementById(id); }
+  function qsa(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function channelOf(type) { return state.channels[type]; }
+
+  CATALOG.forEach(function (entry) {
+    state.channels[entry.type] = {
+      entry: entry,
+      type: entry.type,
+      name: entry.name,
+      short: entry.short,
+      kind: entry.kind,
+      dp: entry.dp,
+      unit: entry.unit,
+      subscribed: DEFAULT_SUBSCRIBED.indexOf(entry.type) !== -1,
+      socket: null,
+      openTimer: null,
+      retryTimer: null,
+      simTimer: null,
+      simPeriod: 50,
+      simTs: 0,
+      mode: "live",             /* live | demo */
+      state: "idle",            /* idle | connecting | open | error | demo */
+      attempts: 0,
+      backoffIdx: 0,
+      samples: [],
+      count: 0,
+      firstTs: null,
+      lastTs: null,
+      dtMs: null,
+      hz: 0,
+      accuracy: null,
+      lastValues: null,
+      ui: null
+    };
+  });
+
+  /* ============================================================
+     MODULE: FORMAT + GEOMETRY HELPERS
+     ============================================================ */
+  function fmt(v, dp) {
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    if (Math.abs(v) < 5e-4) v = 0;
+    return v.toFixed(dp);
+  }
+
+  function signed(v, dp) {
+    if (v === null || v === undefined || !isFinite(v)) return "—";
+    if (Math.abs(v) < 5e-4) v = 0;
+    return (v < 0 ? "" : "+") + v.toFixed(dp);
+  }
+
+  function accuracyWord(a) {
+    if (a === null || a === undefined) return "—";
+    var words = ["UNAVAILABLE", "UNRELIABLE", "LOW", "MEDIUM", "HIGH"];
+    var i = Math.round(a) + 1;
+    if (i < 0 || i >= words.length) return "—";
+    return words[i];
+  }
+
+  function decompose(values) {
+    if (!values || !values.length) return { kind: "none" };
+    var n = values.length;
+    /* 5 values = quaternion x,y,z,w + heading in radians */
+    if (n === 5) {
+      return { kind: "quat", quat: [values[0], values[1], values[2], values[3]], extra: values[4] };
+    }
+    /* 3 = vector; 6 = uncalibrated vector + bias, first three are the reading */
+    if (n === 3 || n === 6) {
+      return { kind: "vector", x: values[0], y: values[1], z: values[2] };
+    }
+    /* 1 (or any other shape) = scalar */
+    return { kind: "scalar", scalar: values[0] };
+  }
+
+  function rotMatrix(q) {
+    var x = q[0], y = q[1], z = q[2], w = q[3];
+    var n = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
+    x /= n; y /= n; z /= n; w /= n;
+    return [
+      1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+      2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+      2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)
+    ];
+  }
+
+  function eulerFromQuat(q) {
+    var x = q[0], y = q[1], z = q[2], w = q[3];
+    var n = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
+    x /= n; y /= n; z /= n; w /= n;
+    var roll = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
+    var pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x))));
+    var yaw = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+    var d = 180 / Math.PI;
+    return [roll * d, pitch * d, yaw * d];
+  }
+
+  function niceCeil(v) {
+    if (!(v > 0)) return 1;
+    var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10));
+    var f = v / p;
+    var n;
+    if (f <= 1) n = 1;
+    else if (f <= 2) n = 2;
+    else if (f <= 5) n = 5;
+    else n = 10;
+    return n * p;
+  }
+
+  function relTime() {
+    var s = (performance.now() - state.startedAt) / 1000;
+    return "+" + s.toFixed(1) + "s";
+  }
+
+  function uptime() {
+    var s = Math.floor((performance.now() - state.startedAt) / 1000);
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+  }
+
+  function stateWord(ch) {
+    switch (ch.state) {
+      case "open": return "STREAMING";
+      case "demo": return "DEMO";
+      case "connecting": return "CONNECTING";
+      case "error": return ch.attempts > 1 ? "RETRY ×" + ch.attempts : "RETRY";
+      default: return "IDLE";
+    }
+  }
+
+  function stateCls(ch) {
+    if (ch.state === "open") return "ok";
+    if (ch.state === "demo") return "warn";
+    if (ch.state === "connecting" || ch.state === "error") return "warn";
+    return "idle";
+  }
+
+  /* ============================================================
+     MODULE: EVENTS
+     ============================================================ */
+  var GLYPH = { ok: "●", warn: "▲", bad: "■", info: "·" };
+
+  function logEvent(kind, tag, msg) {
+    state.events.unshift({ kind: kind, tag: tag, msg: msg, t: relTime() });
+    if (state.events.length > 200) state.events.length = 200;
+    renderEvents();
+  }
+
+  function renderEvents() {
+    var strip = el("strip");
+    var top = state.events.slice(0, 5);
+    var html = "";
+    if (!top.length) {
+      html = '<div class="ev"><div class="head"><span class="t">+0.0s</span><span class="g g-info">IDLE</span></div><div class="m">No events yet.</div></div>';
+    } else {
+      top.forEach(function (e) {
+        html += '<div class="ev" title="' + esc(e.tag + " " + e.msg) + '">' +
+          '<div class="head"><span class="t">' + esc(e.t) + '</span>' +
+          '<span class="g g-' + e.kind + '">' + esc(e.tag) + "</span></div>" +
+          '<div class="m">' + esc(e.msg) + "</div></div>";
+      });
+    }
+    strip.innerHTML = html;
+
+    var list = el("logList");
+    if (list) {
+      if (!state.events.length) {
+        list.innerHTML = '<li><span class="t">—</span><span class="g g-info">IDLE</span><span class="m">No events yet.</span></li>';
+      } else {
+        list.innerHTML = state.events.map(function (e) {
+          return '<li title="' + esc(e.tag + " " + e.msg) + '">' +
+            '<span class="t">' + esc(e.t) + "</span>" +
+            '<span class="g g-' + e.kind + '">' + esc(e.tag) + "</span>" +
+            '<span class="m">' + esc(e.msg) + "</span></li>";
+        }).join("");
+      }
+    }
+    var lc = el("logCount");
+    if (lc) lc.textContent = state.events.length + (state.events.length === 1 ? " event" : " events");
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  /* ============================================================
+     MODULE: SAMPLES
+     Bounded history, device-clock deltas, no wall clock anywhere.
+     ============================================================ */
+  function record(ch, values, ts, accuracy, rawText) {
+    if (!values || !values.length) { state.rejected++; return; }
+
+    if (ch.firstTs === null) ch.firstTs = ts;
+    var t = (ts - ch.firstTs) / 1e9;
+    if (!isFinite(t) || t < 0) t = (performance.now() - state.startedAt) / 1000;
+
+    var dtMs = ch.lastTs === null ? null : (ts - ch.lastTs) / 1e6;
+    if (dtMs !== null && dtMs > 0 && dtMs < 5000) {
+      ch.dtMs = dtMs;
+      var inst = 1000 / dtMs;
+      ch.hz = ch.hz ? ch.hz * 0.8 + inst * 0.2 : inst;
+    }
+    ch.lastTs = ts;
+
+    ch.samples.push({ t: t, v: values });
+    if (ch.samples.length > HISTORY) {
+      ch.samples.shift();
+      state.dropped++;
+    }
+
+    ch.count++;
+    ch.lastValues = values;
+    if (typeof accuracy === "number") ch.accuracy = accuracy;
+
+    state.totalMessages++;
+    state.rateCount++;
+
+    if (rawText) {
+      state.lastRaw = { type: ch.type, name: ch.name, text: rawText, demo: ch.mode === "demo", at: relTime() };
+    }
+  }
+
+  /* ============================================================
+     MODULE: TRANSPORT
+     One WebSocket per sensor type. Async, never blocks the UI.
+     ============================================================ */
+  function wsUrl(ch) {
+    return "ws://" + state.host + ":" + state.wsPort + "/sensor/connect?type=" + encodeURIComponent(ch.type);
+  }
+
+  function connectChannel(ch) {
+    if (!state.intent || !state.host) return;
+    if (ch.socket) return;
+    if (ch.state === "open" || ch.state === "connecting") return;
+
+    ch.state = "connecting";
+    ch.attempts++;
+
+    var sock;
+    try {
+      sock = new WebSocket(wsUrl(ch));
+    } catch (err) {
+      ch.attempts--;
+      attemptFailed(ch, "socket rejected");
+      return;
+    }
+    ch.socket = sock;
+    ch.openTimer = setTimeout(function () {
+      if (ch.state === "connecting" && ch.socket === sock) {
+        logEvent("warn", "TIMEOUT", ch.short + " did not open in 4 s");
+        ch.socket = null;
+        try { sock.close(); } catch (e) {}
+        attemptFailed(ch, "timeout");
+      }
+    }, OPEN_TIMEOUT);
+
+    sock.onopen = function () {
+      if (ch.socket !== sock) return;
+      clearTimeout(ch.openTimer);
+      ch.openTimer = null;
+      ch.state = "open";
+      if (state.secureWarned) {
+        state.secureWarned = false;
+        el("secWarn").hidden = true;
+      }
+      ch.attempts = 0;
+      ch.backoffIdx = 0;
+      stopSimulator(ch);
+      ch.samples.length = 0;
+      ch.firstTs = null;
+      ch.lastTs = null;
+      ch.hz = 0;
+      ch.count = 0;
+      ch.dtMs = null;
+      logEvent("ok", "JOIN", ch.short + " joined");
+    };
+
+    sock.onmessage = function (ev) {
+      if (ch.socket !== sock) return;
+      var text = typeof ev.data === "string" ? ev.data : "";
+      if (!text) { state.rejected++; return; }
+      var msg;
+      try {
+        msg = JSON.parse(text);
+      } catch (e) {
+        state.rejected++;
+        logEvent("bad", "PARSE", ch.short + " sent invalid JSON");
+        return;
+      }
+      if (!msg || !Array.isArray(msg.values) || !msg.values.length) {
+        state.rejected++;
+        return;
+      }
+      var values = msg.values.map(Number);
+      for (var i = 0; i < values.length; i++) {
+        if (!isFinite(values[i])) { state.rejected++; return; }
+      }
+      var ts = Number(msg.timestamp);
+      if (!isFinite(ts) || ts <= 0) ts = performance.now() * 1e6;
+      var acc = typeof msg.accuracy === "number" ? msg.accuracy : ch.accuracy;
+      record(ch, values, ts, acc, text.slice(0, 4000));
+    };
+
+    sock.onclose = function () {
+      clearTimeout(ch.openTimer);
+      ch.openTimer = null;
+      if (ch.socket === sock) ch.socket = null;
+      if (!state.intent) { ch.state = "idle"; return; }
+      if (ch.state === "open") logEvent("warn", "CLOSE", ch.short + " socket closed");
+      attemptFailed(ch, "closed");
+    };
+
+    sock.onerror = function () {
+      /* the close event that follows carries the retry */
+    };
+  }
+
+  function attemptFailed(ch, reason) {
+    if (!state.intent) return;
+    if (ch.retryTimer) return;
+
+    /* A secure page cannot always open a plain ws:// socket. Say so once,
+       early, instead of letting the operator guess. */
+    if (!state.secureWarned && ch.attempts >= 2 && window.isSecureContext && location.protocol !== "file:") {
+      state.secureWarned = true;
+      el("secWarn").hidden = false;
+      logEvent("warn", "BROWSER", "ws:// may be blocked from this HTTPS page");
+    }
+
+    if (ch.attempts <= 1 && !ch.simTimer) {
+      startSimulator(ch);
+    }
+
+    var wait = BACKOFF[Math.min(ch.backoffIdx, BACKOFF.length - 1)];
+    ch.backoffIdx = Math.min(ch.backoffIdx + 1, BACKOFF.length - 1);
+    ch.state = ch.simTimer ? "demo" : "error";
+
+    ch.retryTimer = setTimeout(function () {
+      ch.retryTimer = null;
+      connectChannel(ch);
+    }, wait);
+
+    if (!ch.simTimer) {
+      logEvent("warn", "RETRY", ch.short + " retry in " + (wait / 1000) + " s (" + reason + ")");
+    }
+  }
+
+  function closeChannel(ch, silent) {
+    clearTimeout(ch.openTimer);
+    ch.openTimer = null;
+    clearTimeout(ch.retryTimer);
+    ch.retryTimer = null;
+    stopSimulator(ch);
+    if (ch.socket) {
+      var s = ch.socket;
+      ch.socket = null;
+      s.onopen = null;
+      s.onmessage = null;
+      s.onclose = null;
+      s.onerror = null;
+      try { s.close(); } catch (e) {}
+    }
+    ch.state = "idle";
+    ch.attempts = 0;
+    ch.backoffIdx = 0;
+    if (!silent) ch.hz = 0;
+  }
+
+  function closeAllChannels() {
+    CATALOG.forEach(function (entry) {
+      closeChannel(state.channels[entry.type], true);
+    });
+  }
+
+  /* ============================================================
+     MODULE: SIMULATOR
+     Starts only after a channel's first attempt fails.
+     ============================================================ */
+  function rnd(a) { return (Math.random() * 2 - 1) * a; }
+
+  function quatFromRollPitchYaw(roll, pitch, yaw) {
+    var cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
+    var cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
+    var cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2);
+    return [
+      sr * cp * cy - cr * sp * sy,
+      cr * sp * cy + sr * cp * sy,
+      cr * cp * sy - sr * sp * cy,
+      cr * cp * cy + sr * sp * sy
+    ];
+  }
+
+  function simValues(ch, t) {
+    switch (ch.type) {
+      case "android.sensor.accelerometer":
+        return [
+          0.42 * Math.sin(t * 0.70) + rnd(0.05),
+          0.35 * Math.cos(t * 0.55) + rnd(0.05),
+          9.81 + 0.10 * Math.sin(t * 1.15) + rnd(0.04)
+        ];
+      case "android.sensor.accelerometer_uncalibrated":
+        return [
+          0.42 * Math.sin(t * 0.70) + rnd(0.05),
+          0.35 * Math.cos(t * 0.55) + rnd(0.05),
+          9.81 + 0.10 * Math.sin(t * 1.15) + rnd(0.04),
+          0.02, 0.01, -0.03
+        ];
+      case "android.sensor.gravity":
+        return [
+          0.28 * Math.sin(t * 0.25),
+          0.22 * Math.cos(t * 0.21),
+          9.79 + 0.04 * Math.sin(t * 0.30)
+        ];
+      case "android.sensor.linear_acceleration":
+        return [rnd(0.12), rnd(0.12), 0.05 * Math.sin(t * 0.9) + rnd(0.08)];
+      case "android.sensor.gyroscope":
+        return [rnd(0.006), rnd(0.006), 0.020 * Math.sin(t * 0.30) + rnd(0.004)];
+      case "android.sensor.gyroscope_uncalibrated":
+        return [rnd(0.006), rnd(0.006), 0.020 * Math.sin(t * 0.30) + rnd(0.004), 0.001, -0.001, 0.002];
+      case "android.sensor.magnetic_field":
+        return [
+          12.4 + 1.2 * Math.sin(t * 0.20) + rnd(0.15),
+          -38.2 + 1.0 * Math.cos(t * 0.17) + rnd(0.15),
+          -22.7 + rnd(0.15)
+        ];
+      case "android.sensor.magnetic_field_uncalibrated":
+        return [
+          12.4 + 1.2 * Math.sin(t * 0.20) + rnd(0.15),
+          -38.2 + 1.0 * Math.cos(t * 0.17) + rnd(0.15),
+          -22.7 + rnd(0.15),
+          0.4, -0.6, 0.3
+        ];
+      case "android.sensor.rotation_vector":
+      case "android.sensor.game_rotation_vector":
+      case "android.sensor.geomagnetic_rotation_vector": {
+        var yaw = 0.35 * Math.sin(t * 0.12);
+        var pitch = 0.18 * Math.sin(t * 0.09 + 1.1);
+        var roll = 0.10 * Math.sin(t * 0.07 + 2.2);
+        var q = quatFromRollPitchYaw(roll, pitch, yaw);
+        return [q[0], q[1], q[2], q[3], Math.atan2(Math.sin(yaw), Math.cos(yaw))];
+      }
+      case "android.sensor.orientation":
+        return [
+          0.35 * Math.sin(t * 0.12) * 57.2958,
+          0.18 * Math.sin(t * 0.09 + 1.1) * 57.2958,
+          0.10 * Math.sin(t * 0.07 + 2.2) * 57.2958
+        ];
+      case "android.sensor.device_orientation":
+        return [0.35 * Math.sin(t * 0.12) * 57.2958];
+      case "android.sensor.light":
+        return [430 + 70 * Math.sin(t * 0.05) + rnd(4)];
+      case "android.sensor.pressure":
+        return [1013.25 + 0.90 * Math.sin(t * 0.02)];
+      case "android.sensor.proximity":
+        return [5];
+      case "com.google.sensor.pressure_temp":
+        return [30.60 + 0.20 * Math.sin(t * 0.01)];
+      case "com.google.sensor.gyro_temperature":
+        return [34.10 + 0.40 * Math.sin(t * 0.013)];
+      case "com.google.sensor.magnetometer_temp":
+        return [31.20 + 0.30 * Math.sin(t * 0.011)];
+      case "android.sensor.step_counter":
+        return [Math.floor(t * 1.7) + 1284];
+      case "android.sensor.step_detector":
+        return [0];
+      case "android.sensor.tilt_detector":
+        return [0];
+      default:
+        return [0];
+    }
+  }
+
+  function simPeriodFor(ch) {
+    if (ch.entry.page === 1) return 50;          /* 20 Hz vectors */
+    if (ch.kind === "quat") return 50;
+    if (ch.type === "android.sensor.pressure" || ch.type === "android.sensor.light") return 500;
+    if (ch.unit === "°C") return 1000;
+    if (ch.type === "android.sensor.proximity") return 1000;
+    if (ch.type === "android.sensor.step_counter") return 1000;
+    return 250;
+  }
+
+  function startSimulator(ch) {
+    if (ch.simTimer) return;
+    ch.mode = "demo";
+    ch.state = "demo";
+    ch.simPeriod = simPeriodFor(ch);
+    ch.simTs = 9.4e13;
+    ch.samples.length = 0;
+    ch.firstTs = null;
+    ch.lastTs = null;
+    ch.hz = 0;
+    ch.count = 0;
+    ch.dtMs = null;
+    ch.simTimer = setInterval(function () {
+      if (!state.intent) return;
+      var t = (performance.now() - state.startedAt) / 1000;
+      var values = simValues(ch, t);
+      ch.simTs += ch.simPeriod * 1e6;
+      var raw = JSON.stringify({ values: values, timestamp: ch.simTs, accuracy: 2 });
+      record(ch, values, ch.simTs, 2, raw);
+    }, ch.simPeriod);
+    logEvent("warn", "FALLBACK", ch.short + " simulator active");
+  }
+
+  function stopSimulator(ch) {
+    if (!ch.simTimer) return;
+    clearInterval(ch.simTimer);
+    ch.simTimer = null;
+    ch.mode = "live";
+  }
+
+  /* ============================================================
+     MODULE: CHARTS
+     Canvas rendering on requestAnimationFrame, fixed windows,
+     stable y-axis with hysteresis.
+     ============================================================ */
+  var charts = [];
+
+  function Chart(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.type = canvas.getAttribute("data-chart");
+    this.window = this.type === "android.sensor.pressure" ? 60 : 10;
+    this.colors = this.type === "android.sensor.pressure"
+      ? ["#7db8ff"]
+      : ["#6ee7c8", "#7db8ff", "#ffd166"];
+    this.keys = this.type === "android.sensor.pressure" ? [0] : [0, 1, 2];
+    this.max = null;
+    this.center = null;
+  }
+
+  Chart.prototype.draw = function () {
+    var ch = channelOf(this.type);
+    if (!ch) return;
+    var cv = this.canvas;
+    var w = cv.clientWidth;
+    var h = cv.clientHeight;
+    if (w < 24 || h < 24) return;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var pw = Math.round(w * dpr);
+    var ph = Math.round(h * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+
+    var ctx = this.ctx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var padL = 46, padR = 10, padT = 8, padB = 16;
+    var gw = w - padL - padR;
+    var gh = h - padT - padB;
+    if (gw < 10 || gh < 10) return;
+
+    ctx.font = '13px ' + MONO;
+
+    var data = ch.samples;
+    var tNow = data.length ? data[data.length - 1].t : 0;
+    var t0 = tNow - this.window;
+
+    var vis = [];
+    for (var i = data.length - 1; i >= 0; i--) {
+      if (data[i].t < t0) break;
+      vis.push(data[i]);
+    }
+    vis.reverse();
+
+    var yMin, yMax;
+    if (this.type === "android.sensor.pressure") {
+      var last = vis.length ? vis[vis.length - 1].v[0] : 1013;
+      if (this.center === null || Math.abs(last - this.center) > 0.8) {
+        this.center = Math.round(last / 0.5) * 0.5;
+      }
+      yMin = this.center - 1;
+      yMax = this.center + 1;
+    } else {
+      var peak = 0;
+      for (var j = 0; j < vis.length; j++) {
+        for (var k = 0; k < 3; k++) {
+          var av = Math.abs(vis[j].v[k] || 0);
+          if (av > peak) peak = av;
+        }
+      }
+      if (this.max === null) {
+        this.max = niceCeil(Math.max(peak, 0.05));
+      } else if (peak > this.max) {
+        this.max = niceCeil(peak * 1.05);
+      } else if (peak < this.max * 0.30) {
+        this.max = niceCeil(Math.max(peak * 1.6, 0.05));
+      }
+      yMax = this.max;
+      yMin = -this.max;
+    }
+
+    var span = yMax - yMin;
+    var dp = span < 2 ? 2 : (span < 20 ? 1 : 0);
+
+    function xOf(t) {
+      var denom = (tNow - t0) || 1;
+      return padL + ((t - t0) / denom) * gw;
+    }
+    function yOf(v) {
+      return padT + gh - ((v - yMin) / span) * gh;
+    }
+
+    /* plot frame */
+    ctx.strokeStyle = "#232c36";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(padL + 0.5, padT + 0.5, gw, gh);
+
+    /* vertical time grid */
+    for (var g = 0; g <= 5; g++) {
+      var tx = Math.round(padL + (gw * g) / 5) + 0.5;
+      ctx.strokeStyle = "#1a222b";
+      ctx.beginPath();
+      ctx.moveTo(tx, padT);
+      ctx.lineTo(tx, padT + gh);
+      ctx.stroke();
+    }
+
+    /* horizontal value grid */
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    for (var s = 0; s <= 4; s++) {
+      var val = yMin + (span * s) / 4;
+      var yy = Math.round(yOf(val)) + 0.5;
+      ctx.strokeStyle = s === 2 ? "#3a4857" : "#1a222b";
+      ctx.beginPath();
+      ctx.moveTo(padL, yy);
+      ctx.lineTo(padL + gw, yy);
+      ctx.stroke();
+      ctx.fillStyle = "#8b98a6";
+      ctx.fillText(val.toFixed(dp), padL - 6, yy);
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, gw, gh);
+    ctx.clip();
+
+    for (var si = 0; si < this.keys.length; si++) {
+      var key = this.keys[si];
+      ctx.strokeStyle = this.colors[si];
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      var started = false;
+      for (var p = 0; p < vis.length; p++) {
+        var v = vis[p].v[key];
+        if (!isFinite(v)) continue;
+        var px = xOf(vis[p].t);
+        var py = yOf(v);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    /* axis captions */
+    ctx.fillStyle = "#8b98a6";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("-" + this.window + " s", padL, h - 3);
+    ctx.textAlign = "right";
+    ctx.fillText("now", padL + gw, h - 3);
+
+    if (!vis.length) {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#8b98a6";
+      ctx.fillText("WAITING FOR SAMPLES", padL + gw / 2, padT + gh / 2);
+    }
+  };
+
+  /* Wireframe body box + axis triad, driven by the rotation vector. */
+  function drawWire() {
+    var cv = el("wire");
+    if (!cv) return;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (w < 40 || h < 40) return;
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var ch = channelOf("android.sensor.rotation_vector");
+    var d = ch ? decompose(ch.lastValues) : { kind: "none" };
+    var q = d.kind === "quat" ? d.quat : [0, 0, 0, 1];
+    var m = rotMatrix(q);
+
+    var cx = w / 2, cy = h / 2;
+    var s = Math.min(w, h) * 0.24;
+
+    function proj(x, y, z) {
+      return {
+        x: cx + s * (m[0] * x + m[1] * y + m[2] * z),
+        y: cy - s * (m[3] * x + m[4] * y + m[5] * z)
+      };
+    }
+
+    /* horizon reference */
+    ctx.strokeStyle = "#1f2831";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(10, Math.round(cy) + 0.5);
+    ctx.lineTo(w - 10, Math.round(cy) + 0.5);
+    ctx.stroke();
+
+    /* body box */
+    var V = [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+    ];
+    var E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+    ctx.strokeStyle = "#3a4857";
+    ctx.lineWidth = 1;
+    E.forEach(function (e) {
+      var a = proj(V[e[0]][0], V[e[0]][1], V[e[0]][2]);
+      var b = proj(V[e[1]][0], V[e[1]][1], V[e[1]][2]);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    });
+
+    /* axis triad */
+    var axes = [
+      { v: [1.55, 0, 0], label: "X", color: "#6ee7c8" },
+      { v: [0, 1.55, 0], label: "Y", color: "#7db8ff" },
+      { v: [0, 0, 1.55], label: "Z", color: "#ffd166" }
+    ];
+    ctx.font = '13px ' + MONO;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    axes.forEach(function (a) {
+      var o = proj(0, 0, 0);
+      var p = proj(a.v[0], a.v[1], a.v[2]);
+      ctx.strokeStyle = a.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.fillStyle = a.color;
+      ctx.fillText(a.label, p.x + (p.x - o.x) * 0.12, p.y + (p.y - o.y) * 0.12);
+    });
+
+    /* origin */
+    var o = proj(0, 0, 0);
+    ctx.fillStyle = "#e9eef4";
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* ============================================================
+     MODULE: UI RENDER
+     ============================================================ */
+  function setField(root, name, text, cls) {
+    var node = root.querySelector('[data-f="' + name + '"]');
+    if (!node) return;
+    if (text !== null) node.textContent = text;
+    if (cls) node.setAttribute("data-cls", cls);
+  }
+
+  function linkState() {
+    var targets = activeTypes().map(channelOf).filter(Boolean);
+    var open = 0, demo = 0;
+    targets.forEach(function (c) {
+      if (c.state === "open") open++;
+      if (c.mode === "demo" && c.simTimer) demo++;
+    });
+
+    if (!state.intent) {
+      return { word: "OFFLINE", glyph: "■", cls: "bad", sub: "link stopped by operator" };
+    }
+    if (demo > 0) {
+      return {
+        word: "DEMO", glyph: "▲", cls: "warn",
+        sub: demo + " of " + targets.length + " channel" + (targets.length === 1 ? "" : "s") + " simulated"
+      };
+    }
+    if (targets.length && open === targets.length) {
+      return { word: "STREAMING", glyph: "●", cls: "ok", sub: open + " channel" + (open === 1 ? "" : "s") + " live" };
+    }
+    if (open > 0) {
+      return {
+        word: "DEGRADED", glyph: "▲", cls: "warn",
+        sub: (targets.length - open) + " of " + targets.length + " channels down"
+      };
+    }
+    return { word: "OFFLINE", glyph: "■", cls: "bad", sub: "no channel open, retrying" };
+  }
+
+  function renderHeader() {
+    var ls = linkState();
+    el("linkState").textContent = ls.glyph + " " + ls.word;
+    el("linkSub").textContent = ls.sub;
+    el("statebox").setAttribute("data-cls", ls.cls);
+
+    var targets = activeTypes().map(channelOf).filter(Boolean);
+    var active = 0;
+    targets.forEach(function (c) {
+      if (c.state === "open" || (c.mode === "demo" && c.simTimer)) active++;
+    });
+
+    el("mChannels").textContent = active + " / " + targets.length;
+    el("mMessages").textContent = state.totalMessages.toLocaleString("en-US");
+    el("mRate").textContent = state.rate.toLocaleString("en-US") + " /s";
+    el("mUptime").textContent = uptime();
+    el("mTarget").textContent = state.host ? (state.host + ":" + state.wsPort) : "not set";
+
+    var demoAny = CATALOG.some(function (e) {
+      var c = state.channels[e.type];
+      return c.mode === "demo" && c.simTimer;
+    });
+    el("demoBadge").hidden = !demoAny;
+
+    var fs = el("formState");
+    if (fs) {
+      fs.textContent = state.intent ? "LINK ENABLED" : "OFFLINE";
+      fs.setAttribute("data-cls", state.intent ? "ok" : "bad");
+    }
+  }
+
+  function renderCards() {
+    qsa("article.card[data-ch]").forEach(function (card) {
+      var ch = channelOf(card.getAttribute("data-ch"));
+      if (!ch) return;
+      var d = decompose(ch.lastValues);
+
+      var st = card.querySelector('[data-f="state"]');
+      if (st) {
+        st.textContent = stateWord(ch);
+        st.setAttribute("data-cls", stateCls(ch));
+      }
+
+      setField(card, "hz", ch.hz ? ch.hz.toFixed(1) + " Hz" : "— Hz");
+      setField(card, "count", ch.count + " samples");
+      setField(card, "acc", "ACC " + accuracyWord(ch.accuracy));
+
+      if (d.kind === "vector") {
+        setField(card, "x", signed(d.x, ch.dp));
+        setField(card, "y", signed(d.y, ch.dp));
+        setField(card, "z", signed(d.z, ch.dp));
+        setField(card, "mag", fmt(Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z), ch.dp));
+      } else if (d.kind === "scalar") {
+        var text;
+        if (ch.kind === "flag") text = Number(d.scalar) ? "TILTED" : "LEVEL";
+        else text = fmt(d.scalar, ch.dp);
+        setField(card, "value", text);
+      }
+    });
+
+    /* attitude angles come from the rotation vector, not the card's own value */
+    var rvCard = document.querySelector('article.card[data-ch="android.sensor.rotation_vector"]');
+    if (rvCard) {
+      var rv = channelOf("android.sensor.rotation_vector");
+      var dq = decompose(rv.lastValues);
+      if (dq.kind === "quat") {
+        var e = eulerFromQuat(dq.quat);
+        setField(rvCard, "roll", signed(e[0], 1));
+        setField(rvCard, "pitch", signed(e[1], 1));
+        setField(rvCard, "yaw", signed(e[2], 1));
+        setField(rvCard, "quat", "q " + dq.quat.map(function (v) { return v.toFixed(3); }).join("  "));
+      }
+      var wireCard = el("wireCard");
+      if (wireCard && dq.kind === "quat" && isFinite(dq.extra)) {
+        setField(wireCard, "heading", "heading " + signed((dq.extra * 180) / Math.PI, 1) + "°");
+      }
+    }
+
+    /* tilt card */
+    var tiltCard = document.querySelector('article.card[data-ch="android.sensor.tilt_detector"]');
+    if (tiltCard) {
+      var tc = channelOf("android.sensor.tilt_detector");
+      var td = decompose(tc.lastValues);
+      var tilted = td.kind !== "none" && Number(td.scalar) ? true : false;
+      var tn = tiltCard.querySelector('[data-f="tilt"]');
+      if (tn) {
+        tn.textContent = td.kind === "none" ? "—" : (tilted ? "TILTED" : "LEVEL");
+        tn.setAttribute("data-cls", td.kind === "none" ? "idle" : (tilted ? "warn" : "ok"));
+      }
+    }
+
+    /* magnitude bars */
+    qsa("[data-bar]").forEach(function (bar) {
+      var ch = channelOf(bar.getAttribute("data-bar"));
+      if (!ch) return;
+      var d = decompose(ch.lastValues);
+      var mag = d.kind === "vector" ? Math.sqrt(d.x * d.x + d.y * d.y + d.z * d.z) : 0;
+      bar.style.width = Math.min(100, (mag / 20) * 100).toFixed(1) + "%";
+    });
+  }
+
+  function buildTable() {
+    var body = el("tblBody");
+    if (!body) return;
+    var html = "";
+    CATALOG.forEach(function (entry) {
+      html += '<tr data-ch="' + entry.type + '">' +
+        '<td><span class="ch-name" title="' + esc(entry.short) + '">' + esc(entry.name) + "</span></td>" +
+        '<td class="st" data-cell="state" data-cls="idle">IDLE</td>' +
+        '<td class="n" data-cell="msgs">0</td>' +
+        '<td class="n" data-cell="dt">—</td>' +
+        '<td class="n" data-cell="hz">—</td>' +
+        '<td><button class="tgl" data-toggle="' + entry.type + '" role="switch" aria-checked="false">OFF</button></td>' +
+        "</tr>";
+    });
+    body.innerHTML = html;
+
+    qsa("#tblBody tr").forEach(function (row) {
+      var ch = channelOf(row.getAttribute("data-ch"));
+      if (!ch) return;
+      ch.ui = {
+        row: row,
+        state: row.querySelector('[data-cell="state"]'),
+        msgs: row.querySelector('[data-cell="msgs"]'),
+        dt: row.querySelector('[data-cell="dt"]'),
+        hz: row.querySelector('[data-cell="hz"]'),
+        toggle: row.querySelector("[data-toggle]")
+      };
+      ch.ui.toggle.addEventListener("click", function () {
+        ch.subscribed = !ch.subscribed;
+        ch.ui.toggle.setAttribute("aria-checked", String(ch.subscribed));
+        ch.ui.toggle.textContent = ch.subscribed ? "ON" : "OFF";
+        logEvent("info", "SUBSCRIBE", ch.short + (ch.subscribed ? " subscribed" : " removed"));
+        if (state.page === 4) syncConnections();
+      });
+      ch.ui.toggle.setAttribute("aria-checked", String(ch.subscribed));
+      ch.ui.toggle.textContent = ch.subscribed ? "ON" : "OFF";
+    });
+  }
+
+  function renderTable() {
+    CATALOG.forEach(function (entry) {
+      var ch = state.channels[entry.type];
+      if (!ch || !ch.ui) return;
+      ch.ui.state.textContent = stateWord(ch);
+      ch.ui.state.setAttribute("data-cls", stateCls(ch));
+      ch.ui.msgs.textContent = ch.count.toLocaleString("en-US");
+      ch.ui.dt.textContent = ch.dtMs === null ? "—" : ch.dtMs.toFixed(1) + " ms";
+      ch.ui.hz.textContent = ch.hz ? ch.hz.toFixed(1) : "—";
+    });
+    var tbl = el("tblState");
+    if (tbl && state.page === 4) {
+      var targets = activeTypes();
+      var open = targets.map(channelOf).filter(function (c) { return c && (c.state === "open" || c.mode === "demo"); }).length;
+      tbl.textContent = open + " / " + targets.length;
+    }
+  }
+
+  var lastRawText = null;
+
+  function renderRaw() {
+    var box = el("rawBox");
+    var meta = el("rawMeta");
+    if (!box) return;
+    if (!state.lastRaw) {
+      if (lastRawText !== "") {
+        box.textContent = "—";
+        lastRawText = "";
+      }
+      if (meta) meta.textContent = "no message yet";
+    } else {
+      if (lastRawText !== state.lastRaw.text) {
+        box.textContent = state.lastRaw.text;
+        lastRawText = state.lastRaw.text;
+      }
+      if (meta) {
+        meta.textContent = state.lastRaw.name + (state.lastRaw.demo ? " · simulated" : "") + " · " + state.lastRaw.at;
+      }
+    }
+    var cd = el("cDropped");
+    if (cd) cd.textContent = String(state.dropped);
+    var cr = el("cRejected");
+    if (cr) cr.textContent = String(state.rejected);
+  }
+
+  function uiTick() {
+    renderHeader();
+    renderCards();
+    renderTable();
+    renderRaw();
+  }
+
+  /* ============================================================
+     MODULE: PAGES + CONNECTION SET
+     ============================================================ */
+  function activeTypes() {
+    if (state.page === 4) {
+      return CATALOG.filter(function (e) { return state.channels[e.type].subscribed; })
+        .map(function (e) { return e.type; });
+    }
+    return CATALOG.filter(function (e) { return e.page === state.page; })
+      .map(function (e) { return e.type; });
+  }
+
+  function syncConnections() {
+    var want = activeTypes();
+    CATALOG.forEach(function (entry) {
+      var ch = state.channels[entry.type];
+      if (want.indexOf(entry.type) === -1) {
+        closeChannel(ch, true);
+      }
+    });
+    if (!state.intent) return;
+    want.forEach(function (type) {
+      connectChannel(state.channels[type]);
+    });
+  }
+
+  function setPage(n) {
+    if (n < 1 || n > 4) return;
+    state.page = n;
+    qsa(".page").forEach(function (p) {
+      p.hidden = Number(p.getAttribute("data-page")) !== n;
+    });
+    qsa(".tab").forEach(function (b) {
+      b.setAttribute("aria-selected", String(Number(b.getAttribute("data-page")) === n));
+    });
+    syncConnections();
+    uiTick();
+  }
+
+  /* ============================================================
+     MODULE: CONNECTION FORM
+     ============================================================ */
+  function applyForm() {
+    var host = el("hostInput").value.trim();
+    var ws = parseInt(el("wsPortInput").value, 10);
+    if (!isFinite(ws) || ws < 1 || ws > 65535) ws = 8080;
+    state.host = host;
+    state.wsPort = ws;
+    el("hostInput").value = host;
+    el("wsPortInput").value = String(ws);
+    return !!host;
+  }
+
+  function bindForm() {
+    el("btnConnect").addEventListener("click", function () {
+      if (!applyForm()) {
+        logEvent("bad", "CONFIG", "host required before connect");
+        uiTick();
+        return;
+      }
+      state.intent = true;
+      el("btnConnect").disabled = true;
+      el("btnDisconnect").disabled = false;
+      logEvent("info", "START", "link enabled");
+      closeAllChannels();
+      syncConnections();
+      uiTick();
+    });
+
+    el("btnDisconnect").addEventListener("click", function () {
+      state.intent = false;
+      el("btnConnect").disabled = false;
+      el("btnDisconnect").disabled = true;
+      closeAllChannels();
+      logEvent("bad", "STOP", "link stopped by operator");
+      uiTick();
+    });
+
+    el("wsPortInput").addEventListener("change", function () {
+      applyForm();
+      logEvent("info", "TARGET", "port updated");
+      uiTick();
+    });
+
+    el("hostInput").addEventListener("change", function () {
+      applyForm();
+      logEvent("info", "TARGET", state.host ? "host updated" : "host cleared");
+      uiTick();
+    });
+  }
+
+  /* ============================================================
+     MODULE: SETUP GUIDE AND PUBLIC DEFAULTS
+     First visit opens the guide. A link can carry ?host=&port=.
+     With no target the page runs simulated data, clearly labelled.
+     ============================================================ */
+  var GUIDE_KEY = "sensor-hmi-guide-v1";
+
+  function openGuide() {
+    el("help").hidden = false;
+    el("helpClose").focus();
+  }
+
+  function closeGuide() {
+    el("help").hidden = true;
+    try { localStorage.setItem(GUIDE_KEY, "seen"); } catch (e) {}
+    el("btnHelp").focus();
+  }
+
+  function bindGuide() {
+    el("btnHelp").addEventListener("click", openGuide);
+    el("btnGuide").addEventListener("click", openGuide);
+    el("secWarnHelp").addEventListener("click", openGuide);
+    el("helpClose").addEventListener("click", closeGuide);
+    el("help").addEventListener("click", function (e) {
+      if (e.target === el("help")) closeGuide();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !el("help").hidden) closeGuide();
+    });
+
+    var seen = null;
+    try { seen = localStorage.getItem(GUIDE_KEY); } catch (e) {}
+    if (!seen) setTimeout(openGuide, 600);
+  }
+
+  function applyUrlTarget() {
+    var q, host, port;
+    try {
+      q = new URLSearchParams(location.search);
+    } catch (e) {
+      return false;
+    }
+    host = (q.get("host") || "").trim();
+    port = parseInt(q.get("port") || "", 10);
+    if (isFinite(port) && port > 0 && port < 65536) {
+      el("wsPortInput").value = String(port);
+      state.wsPort = port;
+    }
+    if (!host) return false;
+    el("hostInput").value = host;
+    state.host = host;
+    return true;
+  }
+
+  function startPageDemo() {
+    activeTypes().forEach(function (type) {
+      var ch = state.channels[type];
+      if (!ch || ch.socket || ch.simTimer) return;
+      startSimulator(ch);
+    });
+    uiTick();
+  }
+
+  /* ============================================================
+     MODULE: BOOT
+     ============================================================ */
+  function boot() {
+    qsa("canvas[data-chart]").forEach(function (cv) {
+      charts.push(new Chart(cv));
+    });
+
+    buildTable();
+    bindForm();
+    bindGuide();
+    renderEvents();
+
+    el("btnConnect").disabled = false;
+    el("btnDisconnect").disabled = true;
+
+    qsa(".tab").forEach(function (b) {
+      b.addEventListener("click", function () {
+        setPage(Number(b.getAttribute("data-page")));
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      var t = e.target;
+      if (t && /^(input|textarea|select)$/i.test(t.tagName)) return;
+      if (e.key >= "1" && e.key <= "4") setPage(Number(e.key));
+    });
+
+    logEvent("info", "SESSION", "instrumentation page loaded");
+
+    setPage(1);
+
+    if (applyUrlTarget()) {
+      logEvent("info", "TARGET", "target from link: " + state.host + ":" + state.wsPort);
+      el("btnConnect").click();
+    } else {
+      state.intent = true;
+      startPageDemo();
+      logEvent("info", "DEMO", "no target set, showing simulated data");
+    }
+
+    uiTick();
+
+    setInterval(uiTick, 200);
+    setInterval(function () {
+      state.rate = state.rateCount;
+      state.rateCount = 0;
+    }, 1000);
+
+    var lastDraw = 0;
+    function frame(now) {
+      window.requestAnimationFrame(frame);
+      if (state.reduceMotion && now - lastDraw < 500) return;
+      lastDraw = now;
+      for (var i = 0; i < charts.length; i++) charts[i].draw();
+      drawWire();
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

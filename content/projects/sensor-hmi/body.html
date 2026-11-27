@@ -1,0 +1,172 @@
+<h1>Sensor HMI</h1>
+<p>
+  A dashboard that reads the sensors of an Android phone and plots them live in
+  the browser. The phone runs a small WebSocket server; this page reads the
+  stream. No install on the computer, no account, and no server of mine in the
+  middle.
+</p>
+
+<p class="launch">
+  <a class="is-primary" href="/media/sensor-hmi/index.html"
+    >Open the dashboard</a
+  >
+  <a href="/media/sensor-hmi/index.html" download="sensor-hmi.html"
+    >Save a copy</a
+  >
+</p>
+
+<p>
+  With no address typed in, the dashboard runs on simulated data and labels it
+  <b>DEMO</b> in the header. Type the phone address on page <b>04 LINK</b> and
+  press Connect to switch to the real stream.
+</p>
+
+<figure>
+  <a href="/media/images/sensor-hmi-motion.webp"
+    ><img
+      src="/media/images/thumbnail/sensor-hmi-motion.webp"
+      alt="Dashboard page 01, Motion: accelerometer, gyroscope, and magnetometer cards with live traces."
+      loading="lazy"
+      decoding="async"
+      width="1600"
+      height="900"
+  /></a>
+  <figcaption>
+    <p>
+      Page 01, Motion. Three vector channels, each with X, Y, Z, a magnitude,
+      and a 10-second trace. The header carries the link state, the message
+      rate, and the target.
+    </p>
+  </figcaption>
+</figure>
+
+<h2 id="how-to-connect">Connect a phone</h2>
+<p>
+  Both devices must be on the same Wi-Fi network. A guest network will not work
+  if it blocks clients from each other.
+</p>
+<ol>
+  <li>
+    Install <b>SensorServer</b> by Umer Farooq on the phone. It is free and open
+    source under GPL-3.0. Get it from
+    <a href="https://f-droid.org/packages/github.umer0586.sensorserver/"
+      >F-Droid</a
+    >
+    or from
+    <a href="https://github.com/umer0586/SensorServer/releases"
+      >GitHub releases</a
+    >. Android 6.0 or newer is required.
+  </li>
+  <li>
+    Open the app and tap Start. The app starts its WebSocket server and prints
+    its address, for example <code>192.168.1.7:8080</code>. Keep the port.
+  </li>
+  <li>
+    Optional: open the app drawer and turn on <b>Test in a Web Browser</b>. The
+    app then also serves a page on port <code>9090</code> at
+    <code>http://192.168.1.7:9090</code>. Open that address in a browser on the
+    computer. If the sensor list appears, the network path works. This dashboard
+    does not read that page: browsers block it across origins, so only the
+    WebSocket stream is used.
+  </li>
+  <li>
+    Open the dashboard, go to page <b>04 LINK</b>, type the address in Host, set
+    the WebSocket port, and press Connect. The header turns from <b>DEMO</b> to
+    <b>STREAMING</b>.
+  </li>
+  <li>
+    To share a prepared link, put the target in the URL:
+    <code>?host=192.168.1.7&amp;port=8080</code>. The page then connects on
+    load.
+  </li>
+</ol>
+
+<h2 id="pages">The four pages</h2>
+<ul>
+  <li>
+    <b>01 Motion</b> accelerometer, gyroscope, and magnetometer, with a vector
+    magnitude and a 10-second trace per axis.
+  </li>
+  <li>
+    <b>02 Attitude</b> the rotation vector decoded to roll, pitch, and yaw, a
+    wireframe of the phone body, gravity, linear acceleration, the step count,
+    and the tilt state.
+  </li>
+  <li>
+    <b>03 Environment</b> ambient light, proximity, barometric pressure with a
+    60-second window, and the three device temperatures.
+  </li>
+  <li>
+    <b>04 Link</b> the host form, a table of channels with rate and last
+    interval, the raw JSON of the last message, and the event log.
+  </li>
+</ul>
+
+<figure>
+  <a href="/media/images/sensor-hmi-attitude.webp"
+    ><img
+      src="/media/images/thumbnail/sensor-hmi-attitude.webp"
+      alt="Dashboard page 02, Attitude: roll, pitch, and yaw angles, a rotated wireframe box, gravity, linear acceleration, and a step counter."
+      loading="lazy"
+      decoding="async"
+      width="1600"
+      height="900"
+  /></a>
+  <figcaption>
+    <p>
+      Page 02, Attitude. The quaternion from
+      <code>android.sensor.rotation_vector</code> drives both the angle readout
+      and the wireframe.
+    </p>
+  </figcaption>
+</figure>
+
+<h2 id="protocol">What the wire looks like</h2>
+<p>
+  One WebSocket per sensor. The URL is
+  <code>ws://HOST:PORT/sensor/connect?type=TYPE</code>, and each message is one
+  JSON object:
+</p>
+<pre><code>{
+  "values": [-0.52890337, 1.4911026, 0.22983061],
+  "timestamp": 95529311677817,
+  "accuracy": 3
+}</code></pre>
+<p>
+  <code>values</code> holds one, three, or five numbers depending on the sensor.
+  A rotation vector sends a quaternion plus a heading. <code>timestamp</code> is
+  nanoseconds since the phone booted, so the page uses it for sample intervals
+  only, never as a clock. <code>accuracy</code> runs from 0 to 3.
+</p>
+
+<h2 id="limits">Limits worth knowing</h2>
+<ul>
+  <li>
+    Chrome and Edge open a plain <code>ws://</code> socket from an HTTPS page
+    and print a console warning. Firefox and Safari refuse. In that case, save
+    the page and open the file from disk: a local file has no such block. The
+    dashboard detects this and shows a notice.
+  </li>
+  <li>
+    The address changes when the phone reconnects to the network, and the
+    WebSocket port can change each time the server starts. Read the app screen
+    again after a restart.
+  </li>
+  <li>
+    Keep the app in the foreground. Some phones pause the server when the screen
+    turns off.
+  </li>
+  <li>
+    The page keeps the last 600 samples per channel and drops the oldest. The
+    chart is a monitor, not a logger: nothing is stored and nothing is uploaded.
+  </li>
+</ul>
+
+<h2 id="credit">Credit</h2>
+<p>
+  Sensor data comes from
+  <a href="https://github.com/umer0586/SensorServer">SensorServer</a> by Umer
+  Farooq, GPL-3.0, versions 6.4.0 to 7.2.1. The dashboard itself is one HTML
+  file: no framework, no build step, and no network request except the sensor
+  stream.
+</p>

@@ -43,6 +43,18 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   marks it current on `/ofxhost/` via `data-also`. It was NOT moved to
   `/projects/ofxhost/`: the deploy does not reload Caddy, so a redirect would
   never apply and the old URL would break.
+- `content/projects/sensor-hmi/` — project 02, a dashboard that plots live
+  Android sensor data. The page is prose only: description, two screenshots,
+  setup steps, protocol, and limits. The tool itself is a vendored single-file
+  app at `content/media/sensor-hmi/index.html` (see the hosted-tool section
+  below), linked from the page's `.launch` row and from the `02` card on
+  `/projects/`.
+- `content/media/sensor-hmi/index.html` — the Sensor HMI app: one self-contained
+  HTML file (inline CSS and JS, no CDN, no build step), copied verbatim to
+  `public/media/sensor-hmi/` by the media copy. Never run it through
+  `smarten.py` or `slashlinks.py`; it is not a page body. `formatter.sh` excludes
+  it from prettier (see below). Its source of truth is this file in the repo;
+  edits are made here, then `./build.sh`.
 - `templates/statusbar.html`, `rail.html`, `keybar.html` — the device shell:
   status bar (mark, site name, live clock), the section rail, and the key bar
   (keyboard hints, font + theme switchers, copyright). `build.sh` fills the
@@ -427,6 +439,43 @@ Reuse for other long texts.
 - After any rewrite: `./formatter.sh` (+ `--write` if needed) and `./build.sh`
   must exit 0; re-run the em-dash count and the blockquote-identity check.
 
+## Hosted tool page (Sensor HMI, `/projects/sensor-hmi/`)
+
+The page is prose; the tool is `content/media/sensor-hmi/index.html`, a single
+self-contained app served from `/media/sensor-hmi/index.html` by plain
+`file_server`. No Caddy change is needed and none would apply (the deploy never
+reloads Caddy).
+
+- The app holds its own dark instrument theme. It does NOT use the site tokens,
+the rail, or the key bar: it is a separate full-screen document, opened from the
+`.launch` row. Do not try to embed it in a page body. It needs 1280 px or more
+and the blog pane cannot give that.
+- `.launch` (style.css, next to `.panel`) is the bordered link row that opens the
+tool and downloads a copy. `download="sensor-hmi.html"` works because the link
+is same-origin.
+- Sheets in `content/media/images/` are `sensor-hmi-motion.webp` and
+`sensor-hmi-attitude.webp` (1600x900, rendered from the app at a live state),
+with 1400 px thumbs in `thumbnail/`. The 1400 px thumb is a deliberate
+exception to the 800 px article rule: these are dense UI screenshots, and at
+800 px the panel text is unreadable. Regenerate by loading the app with
+`?host=...&port=...`, closing the setup window, and capturing at 1600x900.
+- The app reads the SensorServer WebSocket (`ws://HOST:PORT/sensor/connect?type=`)
+and needs no HTTP call: `AndServer` sends no CORS header and answers preflight
+with 403, so the sensor catalog is embedded in the app. The optional HTTP server
+on port 9090 belongs to the phone app; the page never fetches it.
+- Mixed content is load-bearing here. The page is served over HTTPS and the
+stream is plain `ws://`. Chrome and Edge currently allow it with a console
+warning; Firefox and Safari block it. The app therefore starts on simulated data
+(labelled `DEMO`), shows a notice when a socket fails from a secure origin, and
+points to the saved copy: a file opened from disk has no such block. Keep that
+behaviour if you refactor.
+- Setup steps live in two places that must agree: the app's own setup window
+(`#help`, opened on first visit via `localStorage["sensor-hmi-guide-v1"]` and
+from the header and page 04 buttons) and the page's `Connect a phone` section.
+Change both together.
+- A link may carry `?host=192.168.1.7&port=8080`; the app then connects on load
+instead of starting the simulator.
+
 ## Verification checklist (after font/layout/build changes)
 
 - `./formatter.sh` and `./build.sh` exit 0.
@@ -478,7 +527,9 @@ Reuse for other long texts.
 
 - `README.md` dependency line predates `smarten.py` (build needs `python3`).
 - Prettier formats HTML sources only; `public/` is excluded by scope, not by
-  `.prettierignore` (there is none).
+  `.prettierignore` (there is none). `content/media/sensor-hmi/` is pruned from
+  the `find` in `formatter.sh`: that file is a generated app bundle and
+  prettier would rewrite its inline CSS and JS with no gain.
 - `mockups/` holds throwaway UI exploration. It is not part of the build and
   `formatter.sh` does not check it. Delete the directory when a direction is
   chosen; port the winning rules into `templates/style.css` by hand. The

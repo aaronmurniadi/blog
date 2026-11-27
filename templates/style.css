@@ -1514,6 +1514,47 @@ main li:has(> time) > a:focus-visible {
   color: var(--ink);
 }
 
+/* Launch row for a hosted tool: bordered links in the instrument style, not
+   page-level buttons. One link opens the tool, one saves the file. */
+.launch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: var(--measure);
+  margin-block: 1.5rem 0;
+}
+
+.launch a {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  background: var(--panel);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    background var(--dur) ease,
+    border-color var(--dur) ease,
+    color var(--dur) ease;
+}
+
+.launch a:hover,
+.launch a:focus-visible {
+  background: var(--panel-2);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.launch a.is-primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* 9b. Settings: a bordered instrument panel of labelled rows, matching the
    trace block of the reference design. */
 .settings-lede {
