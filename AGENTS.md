@@ -448,8 +448,15 @@ reloads Caddy).
 
 - The app holds its own dark instrument theme. It does NOT use the site tokens,
 the rail, or the key bar: it is a separate full-screen document, opened from the
-`.launch` row. Do not try to embed it in a page body. It needs 1280 px or more
-and the blog pane cannot give that.
+`.launch` row. Do not try to embed it in a page body. Above 900 px it needs real
+width; below that it is the responsive layout described in the app notes.
+- The app ships three.js r128 (MIT) inline, right above its own script, so the
+single-file promise survives: the page still works from `file://` with no
+network. That is the only vendored library here and it is 604 KB of the 707 KB
+file. It was fetched once from `unpkg.com/three@0.128.0/build/three.min.js`.
+Do not move it to a sibling file: `download="sensor-hmi.html"` would then save a
+page without the 3D view. To update it, replace that script block whole and bump
+the comment above it.
 - `.launch` (style.css, next to `.panel`) is the bordered link row that opens the
 tool and downloads a copy. `download="sensor-hmi.html"` works because the link
 is same-origin.
@@ -488,6 +495,17 @@ state-on-top plus a 2x2 metric grid, the tab bar turns sticky in two columns, an
 150/200 px under 520 px), because a chart inside an auto-height card collapses to
 its `min-height`. The 12-column span classes collapse by breakpoint (1100 px and
 900 px), so a new card keeps working on a phone.
+- Page 05, Axes, is the three.js view: a phone model with the Android device
+axes glued to it (X cyan `--sx`, Y blue `--sy`, Z yellow `--sz`, the same colours
+as the chart traces). `activeTypes()` special-cases page 5 to the rotation
+vector, `setPage(5)` initialises the scene lazily, and `drawView3d()` is called
+from the existing rAF loop, so the model costs nothing while another page shows.
+Two transforms combine: `fix` maps the Android world (x east, y north, z up) to
+the three world (y up), and `pose` presents an upright phone facing the camera —
+without `pose` the sensor identity pose reads as a flat phone, where the Y axis
+foreshortens to a stub. The arrows set `depthTest: false` so all three stay
+visible through the translucent shell. `.scene` is fixed-height on mobile
+(300 px, 260 px under 520 px) for the same reason as `.chartbox`.
 - Setup steps live in two places that must agree: the app's own setup window
 (`#help`, opened on first visit via `localStorage["sensor-hmi-guide-v1"]` and
 from the header and page 04 buttons) and the page's `Connect a phone` section.
