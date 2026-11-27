@@ -6,7 +6,7 @@
  *   3. Build the filter console on date-index pages and filter the rows.
  *   4. Turn the h2 groups of a parent page into a tab bar (body.tabs).
  *   5. Bind the font and theme selectors (key bar and the Settings page).
- *   6. Keyboard: 0-9 sections, / filter, arrows move, Esc clear.
+ *   6. Keyboard: 0-9 sections, / filter, arrows move focus, Esc clear.
  *
  * Loaded with <script defer>, so the DOM is ready when it runs.
  */
@@ -462,6 +462,7 @@
   var STORAGE_FONT = "site-font";
   var STORAGE_THEME = "site-theme";
   var STORAGE_SIZE = "site-size";
+  var STORAGE_GUIDE = "site-keyboard-guide-v1";
 
   function readStore(key) {
     try {
@@ -667,28 +668,109 @@
     );
   }
 
-  function moveFocus(items, step) {
-    var current = items.indexOf(document.activeElement);
-    var next;
-    if (current === -1) {
-      next = step > 0 ? 0 : items.length - 1;
-    } else {
-      next = current + step;
-      if (next < 0) {
-        next = 0;
+  /* Arrow navigation moves focus to the nearest link or button in the pressed
+     direction, so it works on the rail, dated rows, card grids, launch rows,
+     and any page with a set of controls. Fields keep their native arrow keys. */
+  var ARROW_KEYS = {
+    ArrowUp: "up",
+    ArrowDown: "down",
+    ArrowLeft: "left",
+    ArrowRight: "right"
+  };
+
+  var NAV_SELECTOR =
+    'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function navTargets() {
+    return list(document.querySelectorAll(NAV_SELECTOR)).filter(function (node) {
+      if (
+        node.tagName === "INPUT" ||
+        node.tagName === "TEXTAREA" ||
+        node.tagName === "SELECT"
+      ) {
+        return false;
       }
-      if (next > items.length - 1) {
-        next = items.length - 1;
+      if (node.getAttribute("aria-hidden") === "true" || node.closest("[hidden]")) {
+        return false;
       }
+      var rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    });
+  }
+
+  function axisGap(from, to, dir) {
+    if (dir === "right") {
+      return to.left - from.right;
     }
-    if (items[next]) {
-      items[next].focus({ preventScroll: false });
+    if (dir === "left") {
+      return from.left - to.right;
     }
+    if (dir === "down") {
+      return to.top - from.bottom;
+    }
+    return from.top - to.bottom;
+  }
+
+  function crossGap(from, to, dir) {
+    if (dir === "left" || dir === "right") {
+      return Math.max(0, Math.max(from.top, to.top) - Math.min(from.bottom, to.bottom));
+    }
+    return Math.max(0, Math.max(from.left, to.left) - Math.min(from.right, to.right));
+  }
+
+  function arrowTarget(active, dir) {
+    if (
+      !active ||
+      active === document.body ||
+      active === document.documentElement ||
+      active.getBoundingClientRect().width === 0
+    ) {
+      var items = visibleRowLinks();
+      if (!items.length) {
+        items = list(document.querySelectorAll("main ul.cards a, main .launch a"));
+      }
+      if (!items.length) {
+        items = railLinks();
+      }
+      if (!items.length) {
+        return null;
+      }
+      if (dir === "down" || dir === "right") {
+        return items[0];
+      }
+      return items[items.length - 1];
+    }
+
+    var from = active.getBoundingClientRect();
+    var best = null;
+    var bestScore = Infinity;
+    navTargets().forEach(function (node) {
+      if (node === active || node.contains(active)) {
+        return;
+      }
+      var rect = node.getBoundingClientRect();
+      var gap = axisGap(from, rect, dir);
+      if (gap < -1) {
+        return;
+      }
+      var score = Math.max(gap, 0) + crossGap(from, rect, dir) * 2;
+      if (score < bestScore) {
+        bestScore = score;
+        best = node;
+      }
+    });
+    return best;
   }
 
   function startKeyboard() {
     document.addEventListener("keydown", function (e) {
       if (e.metaKey || e.ctrlKey || e.altKey) {
+        return;
+      }
+      if (e.defaultPrevented) {
+        return;
+      }
+      if (document.querySelector("dialog[open]")) {
         return;
       }
       var active = document.activeElement;
@@ -732,21 +814,92 @@
         return;
       }
 
-      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        var step = e.key === "ArrowDown" ? 1 : -1;
-        var rail = railLinks();
-        if (rail.indexOf(active) !== -1) {
+      if (ARROW_KEYS[e.key]) {
+        var target = arrowTarget(active, ARROW_KEYS[e.key]);
+        if (target) {
           e.preventDefault();
-          moveFocus(rail, step);
-          return;
-        }
-        var rows = visibleRowLinks();
-        if (rows.length) {
-          e.preventDefault();
-          moveFocus(rows, step);
+          target.focus({ preventScroll: false });
         }
       }
     });
+  }
+
+  /* 7. First-visit keyboard guide ------------------------------------- */
+
+  /* Built here, never in the page source: crawlers and no-JS readers get the
+     plain document with no overlay and no hidden copy. localStorage limits it
+     to one appearance per device; closing stores the flag. */
+  function startKeyboardGuide() {
+    if (readStore(STORAGE_GUIDE) || typeof HTMLDialogElement === "undefined") {
+      return;
+    }
+
+    var dlg = element("dialog", "kbd-guide");
+    dlg.setAttribute("aria-labelledby", "kbd-guide-title");
+
+    var head = element("div", "kbd-guide-head");
+    head.appendChild(element("span", "kbd-guide-label", "Keyboard"));
+    var headClose = element("button", "kbd-guide-close", "Close");
+    headClose.type = "button";
+    head.appendChild(headClose);
+
+    var body = element("div", "kbd-guide-body");
+    var title = element("h2", null, "This site works without a mouse");
+    title.id = "kbd-guide-title";
+    var lede = element(
+      "p",
+      null,
+      "Every section, list, and control also works from the keyboard. Clicking and tapping still work as before."
+    );
+
+    var keys = element("ul", "kbd-guide-list");
+    [
+      ["0\u20139", "Jump to a section"],
+      ["/", "Find a title in a list"],
+      ["\u2190\u2191\u2193\u2192", "Move between links and cards"],
+      ["Tab", "Move between controls"],
+      ["Esc", "Clear the find box"]
+    ].forEach(function (row) {
+      var item = element("li");
+      item.appendChild(element("kbd", null, row[0]));
+      item.appendChild(element("span", "what", row[1]));
+      keys.appendChild(item);
+    });
+
+    var foot = element("div", "kbd-guide-foot");
+    foot.appendChild(element("span", null, "Shown once"));
+    var start = element("button", "kbd-guide-close", "Start browsing");
+    start.type = "button";
+    foot.appendChild(start);
+
+    body.appendChild(title);
+    body.appendChild(lede);
+    body.appendChild(keys);
+    body.appendChild(foot);
+    dlg.appendChild(head);
+    dlg.appendChild(body);
+
+    function dismiss() {
+      if (dlg.open) {
+        dlg.close();
+      }
+    }
+
+    headClose.addEventListener("click", dismiss);
+    start.addEventListener("click", dismiss);
+    dlg.addEventListener("click", function (e) {
+      if (e.target === dlg) {
+        dismiss();
+      }
+    });
+    dlg.addEventListener("close", function () {
+      writeStore(STORAGE_GUIDE, "1");
+      dlg.remove();
+    });
+
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    start.focus();
   }
 
   /* Boot -------------------------------------------------------------- */
@@ -757,4 +910,5 @@
   bindSwitchers();
   startFilter();
   startKeyboard();
+  startKeyboardGuide();
 })();

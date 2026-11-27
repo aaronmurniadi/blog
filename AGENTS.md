@@ -390,7 +390,7 @@ the first select with more than one option as the source either way.
 
 ## Interface script (`templates/site.js`)
 
-One file, no dependencies, `<script defer>`. Copied verbatim to `public/`. Six
+One file, no dependencies, `<script defer>`. Copied verbatim to `public/`. Seven
 independent jobs, each a no-op when its markup is absent, so pages still work
 with JavaScript off:
 
@@ -406,8 +406,21 @@ with JavaScript off:
   bar, `/settings/`, `410.html`) to one implementation, so all copies stay in
   sync. Also owns `[data-reset-settings]`, which clears both stored keys.
 - Keyboard: `0`-`9` navigate to a section by `data-key` (modifier keys ignored,
-  so `Cmd`/`Ctrl` shortcuts still work), `/` focuses the filter, `↑`/`↓` move
-  through the rail or the visible rows, `Esc` clears the filter then blurs.
+  so `Cmd`/`Ctrl` shortcuts still work), `/` focuses the filter, and all four
+  arrows move focus to the nearest link or button in that direction: rail,
+  dated rows, card grids, launch rows, and any set of controls. Fields keep
+  their native arrow keys. A tab bar handles `←`/`→` itself and the spatial
+  pass stands down when the event is already `defaultPrevented`. With nothing
+  focused, arrows enter the visible rows, else the card and launch links, else
+  the rail. `Esc` clears the filter then blurs.
+- First-visit keyboard guide: `startKeyboardGuide()` builds a native `<dialog>`
+  that lists `0`–`9`, `/`, arrows, `Tab`, and `Esc`. It exists only in JS,
+  never in the page source, so crawlers and no-JS readers get the plain
+  document with no overlay and no hidden copy. Closing (button, backdrop, or
+  `Esc`) writes `localStorage["site-keyboard-guide-v1"]`, so it appears once per
+  device. The keydown handler stands down while any `dialog[open]` exists, and
+  the dialog guards `Esc`/`Tab` natively. Styles live in `style.css` section
+  12b and use tokens only; the backdrop colour is `--scrim`.
 
 `formatter.sh` runs `node --check templates/site.js` when node exists. The
 deploy host does not need node.
@@ -464,10 +477,18 @@ self-contained app served from `/media/sensor-hmi/index.html` by plain
 `file_server`. No Caddy change is needed and none would apply (the deploy never
 reloads Caddy).
 
-- The app holds its own dark instrument theme. It does NOT use the site tokens,
-the rail, or the key bar: it is a separate full-screen document, opened from the
-`.launch` row. Do not try to embed it in a page body. Above 900 px it needs real
-width; below that it is the responsive layout described in the app notes.
+- The app uses the site design system: the same palette, mono/sans faces, and
+instrument-panel treatment as `templates/style.css`. It is a separate
+full-screen document (no rail, no key bar), opened from the `.launch` row; do
+not try to embed it in a page body. The token block in the app's `:root` and
+`html[data-theme="dark"]` is a copy, not a link, because the single-file
+download must keep working from `file://` with no network: keep it in step with
+`templates/style.css`. The head script applies `localStorage["site-theme"]`
+before paint, and with no stored value the app is light like the site. Canvas
+charts and the three.js scene read the same CSS custom properties once at load
+(`C` in the app script), so palette changes belong in the token block, not in
+the drawing code. Above 900 px it needs real width; below that it is the
+responsive layout described in the app notes.
 - The app ships three.js r128 (MIT) inline, right above its own script, so the
 single-file promise survives: the page still works from `file://` with no
 network. That is the only vendored library here and it is 604 KB of the 707 KB
@@ -483,7 +504,10 @@ is same-origin.
 with 1400 px thumbs in `thumbnail/`. The 1400 px thumb is a deliberate
 exception to the 800 px article rule: these are dense UI screenshots, and at
 800 px the panel text is unreadable. Regenerate by loading the app with
-`?host=...&port=...`, closing the setup window, and capturing at 1600x900.
+`?host=...&port=...` (or on simulated data), closing the setup window, and
+capturing at 1600x900 in the default light theme: clear `site-theme` first, or
+a dark preference is baked into the sheet. On macOS `sips` reads WebP but
+cannot write it; use ImageMagick or Pillow to encode.
 - The app reads the SensorServer WebSocket (`ws://HOST:PORT/sensor/connect?type=`)
 and needs no HTTP call: `AndServer` sends no CORS header and answers preflight
 with 403, so the sensor catalog is embedded in the app. The optional HTTP server
@@ -631,6 +655,11 @@ download link would then save a page without its renderer.
   page itself never scrolls (`documentElement.scrollHeight` equals
   `innerHeight`), only `<main>` does, and that no element is wider than the
   viewport.
+- First visit: clear `localStorage["site-keyboard-guide-v1"]`, reload, and
+  confirm the dialog is modal with focus on "Start browsing"; arrows must not
+  move focus behind it; close by button, backdrop, and `Esc`; a reload after
+  closing shows no dialog. `curl` the page and confirm the HTML has no
+  `kbd-guide` markup and the main content is intact (crawler and no-JS view).
 - If a page was deleted or moved: run `./build.sh` and confirm the old
   directory is gone from `public/` (the prune step in section 2c removes it).
   The deploy builds in place, so anything left behind stays live.
