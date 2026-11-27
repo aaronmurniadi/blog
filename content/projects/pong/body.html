@@ -1,9 +1,9 @@
 <h1>Sensor Pong</h1>
 <p>
   A three-dimensional ping pong game in one HTML file. Your Android phone is the
-  paddle. Turn the phone to move the paddle across the table, roll it to angle
-  the blade, and the blade angle decides where the ball goes. The page runs on
-  the computer and reads the phone over the local network.
+  paddle. Tilt the phone left or right and the paddle follows on the table. One
+  value from the sensor does all the work. The page runs on the computer and
+  reads the phone over the local network.
 </p>
 
 <p class="launch">
@@ -29,9 +29,9 @@
   /></a>
   <figcaption>
     <p>
-      Mid-rally in Auto mode. The near blade is angled, so the return will leave
-      to the side. The link card shows the sensor rate, and the paddle card
-      shows the blade angle in degrees.
+      Mid-rally in Auto mode. The paddle is a plain slab that slides on one
+      axis. The link card shows the sensor rate, and the paddle card shows the
+      tilt in degrees and the position in table units.
     </p>
   </figcaption>
 </figure>
@@ -39,16 +39,8 @@
 <h2 id="controls">Controls</h2>
 <ul>
   <li>
-    <b>Turn the phone left or right</b> to move the paddle. At the default gain,
-    about 40 degrees of turn cover the full table width.
-  </li>
-  <li>
-    <b>Roll the phone</b> to angle the blade. The face then deflects the ball
-    sideways, which is how you aim past the opponent.
-  </li>
-  <li>
-    <b>Tilt the phone forward or back</b> to add fade. A little fade is enough
-    to change the bounce.
+    <b>Tilt the phone left or right</b> to slide the paddle. At the default
+    gain, about 40 degrees of tilt cover the full table width.
   </li>
   <li>
     <b>Hold the phone level and press Calibrate</b> (or the <kbd>C</kbd> key) to
@@ -60,14 +52,12 @@
     rally never waits.
   </li>
   <li>
-    On the keyboard: <kbd>A</kbd> and <kbd>D</kbd> move, <kbd>Q</kbd> and
-    <kbd>E</kbd> angle the blade, <kbd>W</kbd> and <kbd>S</kbd> set the fade.
-    With a mouse, the paddle follows the pointer across the canvas.
+    On the keyboard: <kbd>A</kbd> and <kbd>D</kbd> move the paddle. With a
+    mouse, the paddle follows the pointer across the canvas.
   </li>
   <li>
-    Three sliders set the tilt gain, the blade gain, and the smoothing. Two
-    switches reverse the steer and the blade if the direction feels wrong on
-    your device.
+    Two sliders set the steer gain and the smoothing. One switch reverses the
+    steer if the direction feels wrong on your device.
   </li>
 </ul>
 
@@ -134,9 +124,11 @@
 }</code></pre>
 <p>
   The first four numbers are the rotation, the fifth is a heading. The game
-  stores the pose at calibration, then takes the relative rotation and reads the
-  turn, the roll, and the pitch from it. Turn sets the paddle position, roll
-  sets the blade angle.
+  stores the pose at calibration, takes the relative rotation, and reads one
+  angle from it: the roll, the rotation about the axis that points out of the
+  screen. That angle sets the paddle position. The other two angles are computed
+  and then ignored, so turning the phone or leaning it forward does not move the
+  paddle.
 </p>
 <p>
   A phone does not send a sample at 100 Hz. During testing, SensorServer
@@ -153,6 +145,12 @@
   under gravity, bounces on the table with damping, and reflects off the net
   when it hits low. A point is scored when the ball passes the end line. A match
   ends at seven points and the score resets.
+</p>
+<p>
+  The paddle is a flat slab, so a ball that meets it while it stands still goes
+  straight back. You aim by arriving in motion: the sideways speed of the paddle
+  at the moment of contact is added to the return, and that is what sends the
+  ball out to a side. Stop moving and the return goes down the middle.
 </p>
 <p>
   The opponent reads where the ball will arrive before it gets there, then moves

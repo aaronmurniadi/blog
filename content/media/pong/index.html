@@ -421,7 +421,6 @@
       <button id="btnCalibrate" type="button">Calibrate</button>
       <button id="btnDisconnect" type="button">Stop</button>
       <label class="chk"><input id="invSteer" type="checkbox"> Reverse steer</label>
-      <label class="chk"><input id="invBlade" type="checkbox"> Reverse blade</label>
       <span class="note">
         Port 8080 is the SensorServer default. The HTTP port 9090 is a different
         server and the game does not use it.
@@ -446,9 +445,8 @@
 
       <div class="hud-card">
         <h2>Paddle</h2>
-        <div class="row"><span class="k">Blade</span><span class="v num" id="pBlade">0°</span></div>
+        <div class="row"><span class="k">Tilt</span><span class="v num" id="pSteer">0°</span></div>
         <div class="row"><span class="k">Lateral</span><span class="v num" id="pX">0.00</span></div>
-        <div class="row"><span class="k">Fade</span><span class="v num" id="pFade">0°</span></div>
         <div class="row"><span class="k">Calibrated</span><span class="v num" id="pCal">no</span></div>
       </div>
     </div>
@@ -461,19 +459,13 @@
        ============================================================ -->
   <footer class="bottom">
     <span><kbd>A</kbd><kbd>D</kbd> move</span>
-    <span><kbd>Q</kbd><kbd>E</kbd> blade</span>
-    <span><kbd>W</kbd><kbd>S</kbd> fade</span>
     <span><kbd>Space</kbd> serve</span>
     <span><kbd>C</kbd> calibrate</span>
     <span class="sp"></span>
 
     <span class="slider">
-      <label for="gain">Tilt gain</label>
-      <input id="gain" type="range" min="0.3" max="2.5" step="0.05" value="0.7" aria-label="Tilt gain">
-    </span>
-    <span class="slider">
-      <label for="bladeGain">Blade gain</label>
-      <input id="bladeGain" type="range" min="0.4" max="2.5" step="0.05" value="1.3" aria-label="Blade gain">
+      <label for="gain">Steer gain</label>
+      <input id="gain" type="range" min="0.3" max="2.5" step="0.05" value="0.7" aria-label="Steer gain">
     </span>
     <span class="slider">
       <label for="smooth">Smooth</label>
@@ -493,9 +485,9 @@
     </div>
 
     <p class="dim" style="margin:6px 0 0;font-size:15.5px">
-      The game reads the phone's orientation over a WebSocket. Turn the phone left
-      or right to move the paddle, and roll it to angle the blade: the blade angle
-      decides where the ball goes. Nothing is installed on this computer.
+      The game reads the phone's orientation over a WebSocket and uses one value
+      from it: tilt the phone left or right and the paddle follows. Nothing is
+      installed on this computer.
     </p>
 
     <h3>Step 1, install the app on the phone</h3>
@@ -518,15 +510,15 @@
     <ol>
       <li>Press <b>Phone</b> in the top bar. A field appears for the host and port.</li>
       <li>Type the address the app shows, then press <b>Connect</b>.</li>
-      <li>Hold the phone level, then press <b>Calibrate</b> (or the <kbd>C</kbd> key). This takes the current pose as neutral.</li>
-      <li>Turn the phone left and right to steer. Roll it to tilt the blade. Press <kbd>Space</kbd> to serve.</li>
+      <li>Hold the phone level, then press <b>Calibrate</b> (or the <kbd>C</kbd> key). This takes the current pose as level.</li>
+      <li>Tilt the phone left and right to slide the paddle. Press <kbd>Space</kbd> to serve.</li>
     </ol>
 
     <h3>Step 3, tune it</h3>
     <ul>
-      <li><b>Tilt gain</b> sets how far the paddle travels per degree of turn.</li>
-      <li><b>Blade gain</b> sets how far it tilts per degree of roll.</li>
+      <li><b>Steer gain</b> sets how far the paddle travels per degree of tilt.</li>
       <li><b>Smooth</b> filters jitter. Higher is calmer and slower.</li>
+      <li><b>Reverse steer</b> flips the direction if up feels down for your grip.</li>
       <li>The game predicts ahead to hide the sample interval. At 10 Hz the rate readout shows 10 Hz and the prediction matters.</li>
     </ul>
 
@@ -538,7 +530,7 @@
         disk to avoid the block.
       </li>
       <li>Both devices must be on the same Wi-Fi. A guest network isolates clients.</li>
-      <li>Press <b>Keys</b> at any time: the game is fully playable with <kbd>A</kbd>, <kbd>D</kbd>, <kbd>Q</kbd>, <kbd>E</kbd>, and <kbd>Space</kbd>.</li>
+      <li>Press <b>Keys</b> at any time: the game is fully playable with <kbd>A</kbd>, <kbd>D</kbd>, and <kbd>Space</kbd>.</li>
     </ul>
 
     <div class="modal-foot">
@@ -582,8 +574,7 @@
   var PADDLE_REST = 1.02;
   var SCORE_TO_WIN = 7;
   var TILT_MAX = 1.05;          /* paddle lateral travel, metres */
-  var BLADE_MAX = 0.50;         /* radians, 29 degrees */
-  var FADE_MAX = 0.30;
+  var PADDLE_SPIN = 0.30;       /* how much paddle motion angles the return */
   var PREDICT_MS = 90;          /* ahead of the last sample, hides 10 Hz lag */
   var SENSOR_TYPE = "android.sensor.rotation_vector";
 
@@ -602,7 +593,7 @@
     matchOver: false,
     lastHitBy: "you",
     aiErr: 0,
-    aiSpeed: 1.6,
+    aiSpeed: 1.45,
     autoErr: 0,
     /* phone link */
     host: "",
@@ -615,20 +606,18 @@
     linkState: "OFFLINE",
     retry: 0,
     retryTimer: null,
-    /* sensor mapping */
+    /* sensor mapping: one axis, tilt left or right */
     calibrated: false,
     q0: null,                    /* rest quaternion */
-    raw: { yaw: 0, roll: 0, pitch: 0 },
-    smooth: { yaw: 0, roll: 0, pitch: 0 },
-    vel: { yaw: 0, roll: 0, pitch: 0 },
+    rawRoll: 0,
+    smoothRoll: 0,
+    velRoll: 0,
     lastSampleAt: 0,
     gain: 0.7,
-    bladeGain: 1.3,
     invSteer: 1,
-    invBlade: 1,
     smoothing: 0.35,
     /* paddle target */
-    target: { x: 0, blade: 0, fade: 0 },
+    target: { x: 0 },
     /* keys */
     keys: {},
     /* debug hook for verification */
@@ -748,8 +737,8 @@
   }
 
   function buildPaddles() {
-    /* Player blade: a translucent slab with an emissive edge, so its angle
-       is readable from the camera. */
+    /* Player paddle: a translucent slab with an emissive edge, so its edge
+       position is readable from the camera. */
     var g = new THREE.BoxGeometry(PADDLE_HX * 2, PADDLE_HY * 2, PADDLE_HZ * 2);
     var mat = new THREE.MeshStandardMaterial({
       color: 0x1f7a52, emissive: 0x1b6b49, emissiveIntensity: 0.45,
@@ -814,6 +803,7 @@
      ============================================================ */
   var vball = new THREE.Vector3(0, 0, 0);
   var prevPaddle = new THREE.Vector3(0, PADDLE_Y, PADDLE_Z);
+  var prevAiPaddle = new THREE.Vector3(0, PADDLE_Y, AI_Z);
   var prevBallZ = 1.62;
 
   function resetBall(who) {
@@ -915,8 +905,9 @@
     if (ball.position.z < -TABLE_HALF_L - 0.45) pointTo("you");
   }
 
-  /* Sphere against an oriented box. The reflection uses the paddle's real
-     normal, so a rolled blade sends the ball sideways. */
+  /* Sphere against the paddle box. The face normal is the plain +z axis, so a
+     return leaves straight unless the paddle is moving when it lands: that
+     sideways motion is the only way to aim. */
   var tmpQuat = new THREE.Quaternion();
   var tmpVec = new THREE.Vector3();
   var localHit = new THREE.Vector3();
@@ -950,8 +941,11 @@
     var reflected = incoming.sub(worldNormal.clone().multiplyScalar(2 * normalSpeed)).multiplyScalar(PADDLE_REST);
 
     /* Add the paddle's own sideways motion and a little lift so the rally
-       survives gravity. */
-    var paddleVx = (pad.position.x - prevPaddle.x) / Math.max(dt4Collide, 0.001);
+       survives gravity. Each paddle has its own previous x: mixing them up
+       gives one side a spin it never earned. */
+    var prevX = prevPaddle.x;
+    if (pad === aiPaddle) prevX = prevAiPaddle.x;
+    var paddleVx = (pad.position.x - prevX) / Math.max(dt4Collide, 0.001);
 
     reflected.z = clamp(reflected.z, -6.5, 6.5);
     if (who === "you") {
@@ -964,7 +958,7 @@
     var ramp = Math.min(2.1, 1 + state.rally * 0.075);
     reflected.x *= ramp;
     reflected.z *= ramp;
-    reflected.x = clamp(reflected.x + paddleVx * 0.16, -4.6, 4.6);
+    reflected.x = clamp(reflected.x + paddleVx * PADDLE_SPIN, -4.8, 4.8);
     if (reflected.length() > 9.0) reflected.setLength(9.0);
     vel.copy(reflected);
 
@@ -979,7 +973,7 @@
       state.aiErr = (Math.random() - 0.5) * Math.min(1.4, 0.30 + state.rally * 0.07);
     }
     if (who === "you") {
-      state.autoErr = (Math.random() - 0.5) * Math.min(0.95, 0.12 + state.rally * 0.05);
+      state.autoErr = (Math.random() - 0.5) * Math.min(0.85, 0.07 + state.rally * 0.04);
     }
     if (speed < 2.0) vel.setLength(2.0);
 
@@ -1029,7 +1023,7 @@
      ============================================================ */
   function stepAi(dt) {
     /* The opponent aims where the ball will arrive, within a speed limit and
-       with a per-rally error, so a sharp blade angle beats it. */
+       with a per-rally error, so a fast wide return beats it. */
     var speedLimit = state.aiSpeed;
     var targetX = 0;
     var tracking = !state.servePending && vball.z < 0;
@@ -1038,38 +1032,28 @@
       targetX = ball.position.x + vball.x * flight + state.aiErr;
       targetX = clamp(targetX, -TABLE_HALF_W + 0.2, TABLE_HALF_W - 0.2);
     }
+    prevAiPaddle.copy(aiPaddle.position);
     var dx = targetX - aiPaddle.position.x;
     var move = clamp(dx, -speedLimit * dt, speedLimit * dt);
     aiPaddle.position.x += move;
-    aiPaddle.rotation.y = clamp(-dx * 0.22, -BLADE_MAX, BLADE_MAX);
-    aiPaddle.position.y = PADDLE_Y + Math.abs(aiPaddle.rotation.x) * 0.22;
+    aiPaddle.position.y = PADDLE_Y;
     if (state.servePending && state.serveBy === "ai") serve("ai");
   }
 
   /* ============================================================
      MODULE: PADDLE CONTROL
-     The target pose comes from keys, mouse, phone, or autoplay.
+     The paddle slides on one axis. The target comes from keys, mouse, phone,
+     or autoplay; nothing rotates it.
      ============================================================ */
   function applyPaddleTarget(dt) {
     prevPaddle.copy(paddle.position);
 
     /* Never let a bad sample reach the paddle: the sim would turn to NaN. */
     if (!isFinite(state.target.x)) state.target.x = 0;
-    if (!isFinite(state.target.blade)) state.target.blade = 0;
-    if (!isFinite(state.target.fade)) state.target.fade = 0;
 
     var tx = clamp(state.target.x, -TILT_MAX, TILT_MAX);
     paddle.position.x += (tx - paddle.position.x) * Math.min(1, dt * 18);
-
-    var blade = clamp(state.target.blade, -BLADE_MAX, BLADE_MAX);
-    paddle.rotation.y += (blade - paddle.rotation.y) * Math.min(1, dt * 16);
-    var fade = clamp(state.target.fade, -FADE_MAX, FADE_MAX);
-    paddle.rotation.x += (fade - paddle.rotation.x) * Math.min(1, dt * 14);
-
-    /* The blade turns about Y, so its face normal gains an x component and the
-       ball leaves at an angle. Rotation about Z would only spin the face in
-       its own plane and deflect nothing. */
-    paddle.position.y = PADDLE_Y + Math.abs(paddle.rotation.x) * 0.22;
+    paddle.position.y = PADDLE_Y;
     paddle.position.z = PADDLE_Z;
 
     if (state.mode === "auto") autoPlay();
@@ -1082,17 +1066,12 @@
     var sp = 1.9 * dt;
     if (k["a"] || k["arrowleft"]) state.target.x -= sp;
     if (k["d"] || k["arrowright"]) state.target.x += sp;
-    if (k["q"]) state.target.blade += 1.5 * dt;
-    if (k["e"]) state.target.blade -= 1.5 * dt;
-    if (k["w"]) state.target.fade -= 1.0 * dt;
-    if (k["s"]) state.target.fade += 1.0 * dt;
     state.target.x = clamp(state.target.x, -TILT_MAX, TILT_MAX);
-    state.target.blade = clamp(state.target.blade, -BLADE_MAX, BLADE_MAX);
-    state.target.fade = clamp(state.target.fade, -FADE_MAX, FADE_MAX);
   }
 
   function autoPlay() {
-    /* A demonstrator that plays the near side, so the page is never static. */
+    /* A demonstrator that plays the near side, so the page is never static.
+       It arrives moving, which is what puts an angle on the return. */
     var aim = ball.position.x;
     if (!state.servePending) {
       var flight = Math.abs((PADDLE_Z - ball.position.z) / (vball.z || 0.001));
@@ -1101,10 +1080,6 @@
     /* The demonstrator is good, not perfect: the error it carries from the
        last hit lets the opponent score too. */
     state.target.x = clamp(aim + state.autoErr, -TILT_MAX, TILT_MAX);
-    /* Aim for alternating sides: a straight return would rally forever. */
-    if (state.rally % 2 === 0) state.target.blade = 0.30;
-    else state.target.blade = -0.30;
-    state.target.fade = 0;
   }
 
   /* ============================================================
@@ -1198,8 +1173,8 @@
 
   /* ============================================================
      MODULE: ORIENTATION MAPPING
-     Quaternion in, relative pose out. Yaw steers, roll sets the blade,
-     pitch sets the fade.
+     Quaternion in, one axis out. Tilting the phone left or right moves the
+     paddle; nothing else is read from the sensor.
      ============================================================ */
   var qNow = new THREE.Quaternion();
   var qRel = new THREE.Quaternion();
@@ -1214,14 +1189,9 @@
   function calibrate() {
     state.q0 = qNow.clone();
     state.calibrated = true;
-    state.smooth.yaw = 0;
-    state.smooth.roll = 0;
-    state.smooth.pitch = 0;
-    state.vel.yaw = 0;
-    state.vel.roll = 0;
-    state.vel.pitch = 0;
-    state.target.blade = 0;
-    state.target.fade = 0;
+    state.smoothRoll = 0;
+    state.velRoll = 0;
+    state.target.x = 0;
     flash("calibrated, hold level", "ok", 1400);
   }
 
@@ -1238,12 +1208,10 @@
     qRel.copy(state.q0).invert().multiply(q);
     euler.setFromQuaternion(qRel, "YXZ");
 
-    /* Phone axes: roll is z, pitch is x, yaw is y. Our paddle steers with
-       yaw and tilts with roll, so the phone works like a small bat:
-       turn it to move, roll it to angle the face. */
-    state.raw.yaw = euler.y;
-    state.raw.roll = euler.z;
-    state.raw.pitch = euler.x;
+    /* Roll is the rotation about the axis out of the screen, so it is the one
+       that reads as tilting the phone left or right in either grip. It is the
+       only sensor channel the game uses. */
+    state.rawRoll = euler.z;
 
     applyOrientation();
   }
@@ -1257,38 +1225,22 @@
     if (dt > 0.5) dt = 0.5;
     if (dt < 0.005) dt = 0.005;
 
-    var a = state.smoothing;
-    var alpha = clamp(1 - a, 0.08, 1);
+    var alpha = clamp(1 - state.smoothing, 0.08, 1);
 
     /* Prediction: extrapolate by the measured inter-sample time, capped, so a
        10 Hz stream still feels immediate. */
     var pred = clamp(PREDICT_MS / Math.max(dt * 1000, 1), 0, 1.6);
+    var prev = state.smoothRoll;
+    var inst = clamp((state.rawRoll - prev) / dt, -12, 12);
+    state.velRoll = state.velRoll * 0.6 + inst * 0.4;
+    var lead = clamp(state.velRoll * (PREDICT_MS / 1000) * pred, -0.35, 0.35);
+    state.smoothRoll = prev + (state.rawRoll + lead - prev) * alpha;
 
-    ["yaw", "roll", "pitch"].forEach(function (k) {
-      var prev = state.smooth[k];
-      var raw = state.raw[k];
-      var inst = (raw - prev) / dt;
-      /* Bound the rate and the lead: two samples in the same tick would
-         otherwise throw the prediction far past any real pose. */
-      inst = clamp(inst, -12, 12);
-      state.vel[k] = state.vel[k] * 0.6 + inst * 0.4;
-      var lead = clamp(state.vel[k] * (PREDICT_MS / 1000) * pred, -0.35, 0.35);
-      var ahead = raw + lead;
-      state.smooth[k] = prev + (ahead - prev) * alpha;
-    });
-
-    var yaw = state.smooth.yaw;
-    var roll = state.smooth.roll;
-    var pitch = state.smooth.pitch;
-
-    if (Math.abs(yaw) < 0.02) yaw = 0;
+    var roll = state.smoothRoll;
     if (Math.abs(roll) < 0.02) roll = 0;
 
-    /* Turn the phone to steer, roll it to angle the blade. The two invert
-       switches flip the direction without changing the gain. */
-    state.target.x = clamp(-yaw * 2.2 * state.gain * state.invSteer, -TILT_MAX, TILT_MAX);
-    state.target.blade = clamp(-roll * 1.15 * state.bladeGain * state.invBlade, -BLADE_MAX, BLADE_MAX);
-    state.target.fade = clamp(pitch * 0.55, -FADE_MAX, FADE_MAX);
+    /* Tilt left moves the paddle left. The reverse switch flips the sign. */
+    state.target.x = clamp(-roll * 2.2 * state.gain * state.invSteer, -TILT_MAX, TILT_MAX);
   }
 
   /* ============================================================
@@ -1348,9 +1300,8 @@
     el("speed").innerHTML = vball.length().toFixed(1) + "<small> u/s</small>";
     el("linkCount").textContent = String(state.samples);
     el("linkHz").textContent = state.hz.toFixed(1) + " Hz";
-    el("pBlade").textContent = (paddle.rotation.y * 57.2958).toFixed(0) + "\u00B0";
+    el("pSteer").textContent = (state.smoothRoll * 57.2958).toFixed(0) + "\u00B0";
     el("pX").textContent = paddle.position.x.toFixed(2);
-    el("pFade").textContent = (paddle.rotation.x * 57.2958).toFixed(0) + "\u00B0";
     el("pCal").textContent = state.calibrated ? "yes" : "no";
   }
 
@@ -1382,16 +1333,9 @@
     el("invSteer").addEventListener("change", function (e) {
       state.invSteer = e.target.checked ? -1 : 1;
     });
-    el("invBlade").addEventListener("change", function (e) {
-      state.invBlade = e.target.checked ? -1 : 1;
-      if (e.target.checked) flash("blade reversed", "warn", 1100);
-    });
 
     el("gain").addEventListener("input", function (e) {
       state.gain = parseFloat(e.target.value);
-    });
-    el("bladeGain").addEventListener("input", function (e) {
-      state.bladeGain = parseFloat(e.target.value);
     });
     el("smooth").addEventListener("input", function (e) {
       state.smoothing = parseFloat(e.target.value);

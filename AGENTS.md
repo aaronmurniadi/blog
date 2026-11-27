@@ -536,21 +536,28 @@ ships a classic (non-module) global build, and the app must not use ES modules
 because a `file://` page cannot import them. There is no sibling `.js` file: the
 download link would then save a page without its renderer.
 
-- Control: the phone runs SensorServer, the app opens
+- Control is one axis by request: the paddle only slides left and right, and
+  nothing rotates. The phone runs SensorServer, and the app opens
   `ws://HOST:8080/sensor/connect?type=android.sensor.rotation_vector`. `values`
-  is a quaternion plus a heading. The pose at Calibrate is stored, and the
-  relative rotation is read with a `YXZ` Euler: yaw steers the paddle, roll
-  angles the blade, pitch adds fade. Two switches (`Reverse steer`,
-  `Reverse blade`) flip the sign, because the direction depends on how the
-  phone is held.
-- The blade turns about Y, never about Z. Rotation about Z spins the face in its
-  own plane and leaves the normal unchanged, so the ball is never deflected; the
-  earlier build had exactly that bug and the ball only ever went straight.
-- The blade is 0.38 wide and 0.60 tall, centred at y 0.32, and its return arc is
-  tuned so the ball crosses the opponent's plane between y 0.1 and 0.6. A
-  2-axis controller cannot set height, so the blade has to cover the height
-  range the ball can reach. If the paddle is shortened or the ball arc raised,
-  balls pass over the blade and rallies stop.
+  is a quaternion plus a heading. The pose at Calibrate is stored, the relative
+  rotation is read with a `YXZ` Euler, and only its roll (the axis out of the
+  screen) drives the paddle. Turning the phone or leaning it forward must not
+  move the paddle: verified by sending pure yaw and pure pitch quaternions and
+  reading the paddle position back. `Reverse steer` flips the sign because the
+  direction depends on how the phone is held.
+- An earlier build had a 3-axis paddle: roll angled the blade, pitch added fade.
+  Do not bring it back without solving two problems that build hit. First, the
+  face normal is the plain +z axis, so a rotation about Z spins the face in its
+  own plane and deflects nothing; only a rotation about Y or X changes the
+  normal. Second, a 2-axis controller cannot set height, so the paddle has to
+  cover the whole ball arc: it is 0.38 wide and 0.60 tall, centred at y 0.32,
+  and the return arc is tuned so the ball crosses the opponent's plane between
+  y 0.1 and 0.6. Shorten the paddle or raise the arc and balls pass over it.
+- Aiming now comes from `PADDLE_SPIN`: the paddle's sideways speed at the
+  moment of contact is added to the return, so a still paddle returns straight
+  and a moving one angles the ball. Each paddle tracks its own previous x
+  (`prevPaddle`, `prevAiPaddle`). Using one variable for both gave the opponent
+  a spin it never earned and made the match one-sided in testing.
 - Sensor rate is about 10 Hz on an Android phone, not 100 Hz. The mapping
   predicts 90 ms ahead from the smoothed angular velocity, bounded to 0.35 rad
   per sample and 12 rad/s, and `dt` is clamped to 5 ms minimum: two samples in
