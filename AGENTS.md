@@ -55,12 +55,18 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   `smarten.py` or `slashlinks.py`; it is not a page body. `formatter.sh` excludes
   it from prettier (see below). Its source of truth is this file in the repo;
   edits are made here, then `./build.sh`.
-- `content/projects/pong/` — project 03, a 3D ping pong game whose paddle is the
-  phone. Page is prose only (controls, connect steps, protocol, game notes,
-  limits, credit), with two screenshots and a `.launch` row. The game is
+- `content/projects/pong/` — a 3D ping pong game whose paddle is the phone. Page
+  is prose only (controls, connect steps, protocol, game notes, limits, credit),
+  with two screenshots and a `.launch` row. The game is
   `content/media/pong/index.html`, also a single self-contained file, linked
-  from the page and from the `03` card on `/projects/`. See the hosted-game
-  section below for its rules.
+  from the page. See the hosted-game section below for its rules.
+- Sensor Pong is deliberately UNLISTED: `SITEMAP=0` in its `page.meta`, and
+  `/projects/` carries no card for it. The page and the app are still deployed
+  and reachable at `/projects/pong/`, because pushing to `main` builds every
+  `content/` directory. "Publish" here can only mean listed, never absent.
+  Nothing links to it, so a crawler cannot reach it. Publish it later by adding
+  a card to `content/projects/body.html` (numbers are not reused: Sensor Pong is
+  `03`) and a paragraph under Notes, then setting `SITEMAP=1`.
 - `content/media/pong/index.html` — the Sensor Pong app: one file, three.js r128
   inlined, no CDN and no build step, copied verbatim to `public/media/pong/`.
   Same exclusions as the Sensor HMI app. It must stay a single file: the page
