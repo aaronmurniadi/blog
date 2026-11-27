@@ -632,6 +632,109 @@
   .modal-foot .sp { flex: 1 1 auto; }
   .modal-foot .credit { font-size: 14px; color: var(--dim); }
 
+  /* ============================================================
+     RESPONSIVE
+     The desktop shell is a fixed 100vh grid with charts that share
+     the viewport height. Below 900px the document scrolls instead,
+     cards stack in one column, and each chart gets a fixed height
+     so it still draws inside an auto-height card.
+     ============================================================ */
+  @media (max-width: 1100px) {
+    .span3, .span4, .span5 { grid-column: span 6; }
+    .span7, .span8 { grid-column: span 12; }
+    .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body {
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-text-size-adjust: 100%;
+    }
+    .shell {
+      height: auto;
+      min-height: 100dvh;
+      grid-template-rows: auto auto auto auto;
+      gap: 10px;
+      padding: 8px;
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    }
+
+    /* header stacks: state on top, metrics in a 2x2 grid */
+    .hdr { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .statebox { grid-column: 1 / -1; }
+    .state-word { font-size: 32px; }
+    .metrics { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .badge { position: static; align-self: flex-start; margin-top: 4px; }
+
+    /* tabs stay reachable while the page scrolls */
+    .tabs {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 6px 0;
+      background: var(--bg);
+    }
+    .tab { grid-column: auto; min-height: 52px; }
+
+    .body { overflow: visible; }
+    .page {
+      height: auto;
+      overflow: visible;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      align-content: start;
+    }
+    .page > .card { grid-column: 1 / -1; }
+
+    /* auto-height cards: give the plot areas a fixed box */
+    .chartbox { flex: none; height: 170px; min-height: 0; }
+    .wirebox { flex: none; height: 230px; min-height: 0; }
+    #page3 .chartbox { height: 150px; }
+
+    .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .loglist li { grid-template-columns: 62px 84px minmax(0, 1fr); }
+
+    /* the secure-origin notice stacks: text first, buttons below */
+    .secwarn { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .secwarn p { font-size: 14px; }
+    .secwarn .w-ico { display: none; }
+
+    /* touch targets: the small helper buttons grow to 44px */
+    .target .btn-help { min-height: 44px; padding: 6px 12px; }
+    .btn-help {
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal { padding: 10px; align-items: flex-start; }
+    .modal-card { max-height: 92dvh; padding: 16px 16px 20px; }
+    .modal-foot { gap: 8px; }
+    .modal-foot .btn-help { flex: 1 1 auto; min-height: 48px; display: flex; align-items: center; justify-content: center; }
+  }
+
+  @media (max-width: 520px) {
+    .state-word { font-size: 27px; }
+    .chartbox { height: 150px; }
+    .wirebox { height: 200px; }
+    .strip { grid-template-columns: minmax(0, 1fr); }
+    .strip .ev:nth-child(n+4) { display: none; }
+    .formrow, .btnrow { grid-template-columns: minmax(0, 1fr); }
+    .loglist li { grid-template-columns: 54px 72px minmax(0, 1fr); font-size: 13px; }
+
+    /* six table columns do not fit a phone; keep channel, state, and rate */
+    #page4 table th:nth-child(3), #page4 table th:nth-child(4),
+    #page4 table th:nth-child(6), #page4 table td:nth-child(3),
+    #page4 table td:nth-child(4), #page4 table td:nth-child(6) { display: none; }
+    th, td { padding-left: 6px; padding-right: 6px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       transition: none !important;
@@ -682,11 +785,12 @@
     <div class="secwarn" id="secWarn" hidden>
       <span class="w-ico" aria-hidden="true">!</span>
       <p>
-        This page is served over HTTPS, so some browsers refuse to open a plain
-        <code>ws://</code> socket to your phone. Chrome and Edge allow it with a warning;
-        Firefox and Safari block it. Save the page and open it from disk if the link stays
-        silent.
+        This page is served over HTTPS, so a plain <code>ws://</code> socket needs care.
+        Chrome and Edge open it and print a console warning; Firefox and Safari refuse.
+        If the link stays silent, check the phone first: the app must run in the
+        foreground, or Android pauses its server. The saved copy below has no such block.
       </p>
+      <a class="btn-help" href="index.html" download="sensor-hmi.html">Save a copy</a>
       <button id="secWarnHelp" class="btn-help" type="button">How to connect</button>
     </div>
   </header>
@@ -1166,10 +1270,12 @@
     <h3>If nothing connects</h3>
     <ul>
       <li>
-        <b>The page runs over HTTPS.</b> Firefox and Safari block a plain
-        <code>ws://</code> socket from an HTTPS page. Chrome and Edge allow it with a
-        console warning. Use Chrome or Edge, or save this file and open it from disk:
-        a file on disk has no such block.
+        <b>The page runs over HTTPS.</b> Chrome and Edge open a plain
+        <code>ws://</code> socket from an HTTPS page and print a console warning;
+        Firefox and Safari block it. If the link stays silent in Chrome, the phone is
+        the usual cause: the app must stay in the foreground, or Android pauses its
+        server. Save this file and open it from disk to remove the HTTPS question
+        entirely.
       </li>
       <li>Check that both devices are on the same network, and not on a guest network.</li>
       <li>Read the address again after the phone reconnects. Routers change IP addresses.</li>
@@ -2047,6 +2153,17 @@
       return { word: "OFFLINE", glyph: "■", cls: "bad", sub: "link stopped by operator" };
     }
     if (demo > 0) {
+      /* A target that never answers must not read as "demo mode". The simulator
+         starts on the first failure, so name the real condition instead. */
+      var allFailed = state.host && targets.length > 0 && targets.every(function (c) {
+        return c.attempts > 0;
+      });
+      if (allFailed) {
+        return {
+          word: "NO LINK", glyph: "▲", cls: "bad",
+          sub: "phone at " + state.host + ":" + state.wsPort + " did not answer"
+        };
+      }
       return {
         word: "DEMO", glyph: "▲", cls: "warn",
         sub: demo + " of " + targets.length + " channel" + (targets.length === 1 ? "" : "s") + " simulated"

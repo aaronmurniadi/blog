@@ -465,10 +465,29 @@ with 403, so the sensor catalog is embedded in the app. The optional HTTP server
 on port 9090 belongs to the phone app; the page never fetches it.
 - Mixed content is load-bearing here. The page is served over HTTPS and the
 stream is plain `ws://`. Chrome and Edge currently allow it with a console
-warning; Firefox and Safari block it. The app therefore starts on simulated data
-(labelled `DEMO`), shows a notice when a socket fails from a secure origin, and
-points to the saved copy: a file opened from disk has no such block. Keep that
-behaviour if you refactor.
+warning; Firefox and Safari block it. Verified in Chrome 157 against a live
+server on the LAN: from `https://` the page streams, and the console shows only
+`Mixed Content ... deprecated` warnings. The app therefore starts on simulated
+data (labelled `DEMO`), shows a notice with a `Save a copy` download when a
+socket fails from a secure origin, and points to the saved copy: a file opened
+from disk has no such block. Keep that behaviour if you refactor.
+- A silent phone is a separate failure and looks identical. SensorServer on
+Android pauses when the app leaves the foreground or the screen locks: the TCP
+port still accepts, but the WebSocket handshake never gets an answer. The app
+then logs `TIMEOUT` after its 4 s open timer and falls back to the simulator.
+Measured once for about 5 minutes against 192.168.1.2:8080 while plain TCP
+`nc -z` still reported the port open. Do not read a `DEMO` badge as a page bug
+before checking the phone. When a target is set and every channel has failed at
+least once, `linkState()` reports `NO LINK` over `DEMO` (the simulator starts on
+the first failure, so `DEMO` alone would hide the real condition). Keep both
+words: `DEMO` means no target, `NO LINK` means the target is silent.
+- The app is responsive. Above 900 px it is the fixed 100vh instrument grid;
+below that the document scrolls, cards stack in one column, the header goes to
+state-on-top plus a 2x2 metric grid, the tab bar turns sticky in two columns, and
+`.chartbox` / `.wirebox` switch from `flex: 1` to fixed heights (170/230 px, then
+150/200 px under 520 px), because a chart inside an auto-height card collapses to
+its `min-height`. The 12-column span classes collapse by breakpoint (1100 px and
+900 px), so a new card keeps working on a phone.
 - Setup steps live in two places that must agree: the app's own setup window
 (`#help`, opened on first visit via `localStorage["sensor-hmi-guide-v1"]` and
 from the header and page 04 buttons) and the page's `Connect a phone` section.

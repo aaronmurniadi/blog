@@ -143,18 +143,22 @@
 <ul>
   <li>
     Chrome and Edge open a plain <code>ws://</code> socket from an HTTPS page
-    and print a console warning. Firefox and Safari refuse. In that case, save
-    the page and open the file from disk: a local file has no such block. The
-    dashboard detects this and shows a notice.
+    and print a console warning, so it still works there. Firefox and Safari
+    refuse; in that case save the page and open the file from disk, or serve it
+    over plain <code>http://</code>. The dashboard detects a failed socket and
+    shows a notice with a download link.
+  </li>
+  <li>
+    If the link stays silent in Chrome, the phone is the usual cause. Android
+    pauses the server when the screen locks: the socket then accepts the
+    connection and never answers, and the dashboard falls back to simulated
+    data. The event log on page 04 prints <code>TIMEOUT</code> for that case and
+    <code>CONNECTION REFUSED</code> when the port is closed.
   </li>
   <li>
     The address changes when the phone reconnects to the network, and the
     WebSocket port can change each time the server starts. Read the app screen
     again after a restart.
-  </li>
-  <li>
-    Keep the app in the foreground. Some phones pause the server when the screen
-    turns off.
   </li>
   <li>
     The page keeps the last 600 samples per channel and drops the oldest. The
