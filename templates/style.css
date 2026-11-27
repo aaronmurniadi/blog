@@ -1954,6 +1954,21 @@ main figure > a {
   max-width: 100%;
 }
 
+/* Theme-paired screenshots: both crops ship in the markup and CSS keeps the
+   one that matches the stored theme. <picture> cannot do this because the
+   theme is a data attribute set by site.js, not a media query. */
+.shot-dark {
+  display: none;
+}
+
+html[data-theme="dark"] .shot-light {
+  display: none;
+}
+
+html[data-theme="dark"] .shot-dark {
+  display: block;
+}
+
 main figure img {
   margin-inline: 0;
   border: 1px solid var(--rule);

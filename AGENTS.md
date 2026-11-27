@@ -499,15 +499,20 @@ the comment above it.
 - `.launch` (style.css, next to `.panel`) is the bordered link row that opens the
 tool and downloads a copy. `download="sensor-hmi.html"` works because the link
 is same-origin.
-- Sheets in `content/media/images/` are `sensor-hmi-motion.webp` and
-`sensor-hmi-attitude.webp` (1600x900, rendered from the app at a live state),
-with 1400 px thumbs in `thumbnail/`. The 1400 px thumb is a deliberate
-exception to the 800 px article rule: these are dense UI screenshots, and at
-800 px the panel text is unreadable. Regenerate by loading the app with
-`?host=...&port=...` (or on simulated data), closing the setup window, and
-capturing at 1600x900 in the default light theme: clear `site-theme` first, or
-a dark preference is baked into the sheet. On macOS `sips` reads WebP but
-cannot write it; use ImageMagick or Pillow to encode.
+- Sheets in `content/media/images/` are theme pairs: `sensor-hmi-motion.webp`
+and `sensor-hmi-attitude.webp` for light, `-dark.webp` for dark (1600x900,
+rendered from the app at a live state), with 1400 px thumbs in `thumbnail/`.
+The page carries both anchors per figure, `.shot-light` and `.shot-dark`;
+`style.css` section 11 hides the one that does not match `data-theme`, so a
+`<picture>` element cannot do the swap (the theme is a stored attribute, not a
+media query). Both crops keep their own `alt` and full-size `href`. The 1400 px
+thumb is a deliberate exception to the 800 px article rule: these are dense UI
+screenshots, and at 800 px the panel text is unreadable. Regenerate by loading
+the app with `?host=...&port=...` (or on simulated data), closing the setup
+window, and capturing at 1600x900 once with `site-theme` cleared and once with
+`site-theme=dark`; a stale stored theme is otherwise baked into the sheet. On
+macOS `sips` reads WebP but cannot write it; use ImageMagick or Pillow to
+encode.
 - The app reads the SensorServer WebSocket (`ws://HOST:PORT/sensor/connect?type=`)
 and needs no HTTP call: `AndServer` sends no CORS header and answers preflight
 with 403, so the sensor catalog is embedded in the app. The optional HTTP server
