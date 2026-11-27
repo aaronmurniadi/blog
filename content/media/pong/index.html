@@ -246,6 +246,27 @@
     transition: opacity .18s ease;
   }
   .banner.is-on { opacity: 1; }
+  .prompt {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    padding: 8px 16px;
+    background: rgba(9, 13, 17, .86);
+    border: 1px solid var(--rule2);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--warn);
+    max-width: calc(100% - 24px);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .18s ease;
+  }
+  .prompt.is-on { opacity: 1; }
   .banner[data-cls="ok"] { border-color: var(--ok); color: var(--ok); }
   .banner[data-cls="warn"] { border-color: var(--warn); color: var(--warn); }
   .banner[data-cls="bad"] { border-color: var(--bad); color: var(--bad); }
@@ -452,6 +473,7 @@
     </div>
 
     <div class="banner" id="banner"></div>
+    <div class="prompt" id="prompt"></div>
   </div>
 
   <!-- ============================================================
@@ -510,8 +532,8 @@
     <ol>
       <li>Press <b>Phone</b> in the top bar. A field appears for the host and port.</li>
       <li>Type the address the app shows, then press <b>Connect</b>.</li>
-      <li>Hold the phone level, then press <b>Calibrate</b> (or the <kbd>C</kbd> key). This takes the current pose as level.</li>
-      <li>Tilt the phone left and right to slide the paddle. Press <kbd>Space</kbd> to serve.</li>
+      <li>Tilt the phone left and right to slide the paddle. The ball waits at your end until you serve.</li>
+      <li>To serve: tilt away from level, press <kbd>Space</kbd>, or click the table. If the paddle sits off centre, hold the phone still at a serve and it zeroes itself, or press <b>Calibrate</b> (the <kbd>C</kbd> key).</li>
     </ol>
 
     <h3>Step 3, tune it</h3>
@@ -608,6 +630,7 @@
     retryTimer: null,
     /* sensor mapping: one axis, tilt left or right */
     calibrated: false,
+    still: { roll: 0, at: 0 },
     q0: null,                    /* rest quaternion */
     rawRoll: 0,
     smoothRoll: 0,
@@ -818,8 +841,10 @@
     if (who === "you") ball.position.set(0, 0.30, 1.62);
     else ball.position.set(0, 0.30, -1.62);
     prevBallZ = ball.position.z;
-    /* Auto-serve after a short beat, so a rally never stalls waiting for a key. */
-    state.serveAt = performance.now() + 900;
+    /* Only the demo serves itself. A real player serves with Space, a click, or
+       a tilt, so the ball never leaves while they are still getting ready. */
+    state.serveAt = 0;
+    if (state.mode === "auto") state.serveAt = performance.now() + 800;
   }
 
   function serve(who) {
@@ -1119,10 +1144,12 @@
       state.retry = 0;
       setLink("STREAMING");
       flash("phone linked", "ok", 1400);
-      /* Calibrate automatically once data settles, so the first serve works. */
-      setTimeout(function () {
-        if (!state.calibrated && state.socket === sock) calibrate();
-      }, 700);
+      /* No timed auto-calibration: a pose captured mid-tilt would become the
+         level pose and throw the paddle to an edge. The first sample sets a
+         baseline, and a phone held still between points re-zeros once (see
+         applyOrientation). */
+      state.still.roll = 0;
+      state.still.at = performance.now();
     };
     sock.onmessage = function (ev) {
       if (state.socket !== sock) return;
@@ -1189,6 +1216,7 @@
   function calibrate() {
     state.q0 = qNow.clone();
     state.calibrated = true;
+    state.still.at = performance.now();
     state.smoothRoll = 0;
     state.velRoll = 0;
     state.target.x = 0;
@@ -1241,6 +1269,32 @@
 
     /* Tilt left moves the paddle left. The reverse switch flips the sign. */
     state.target.x = clamp(-roll * 2.2 * state.gain * state.invSteer, -TILT_MAX, TILT_MAX);
+
+    /* Zero while the ball waits and the phone rests still. This is the one rule
+       that covers a pose captured at a bad moment: connect while tilted, or start
+       turning before the game settles, and holding still at the next serve puts
+       the centre back where you hold the phone. It never fires mid-rally. */
+    var now2 = performance.now();
+    if (state.still.at > 0 && state.mode === "phone" && state.servePending) {
+      if (Math.abs(state.rawRoll - state.still.roll) < 0.02) {
+        if (now2 - state.still.at > 900) {
+          state.still.at = now2;
+          if (Math.abs(state.smoothRoll) > 0.03) {
+            calibrate();
+            flash("zeroed while still", "ok", 1100);
+          }
+        }
+      } else {
+        state.still.roll = state.rawRoll;
+        state.still.at = now2;
+      }
+    }
+
+    /* Tilting away from level while the ball waits serves it, so the phone is
+       the only control needed. */
+    if (state.servePending && state.mode === "phone" && state.calibrated && !state.paused) {
+      if (Math.abs(state.smoothRoll) > 0.10) serve("you");
+    }
   }
 
   /* ============================================================
@@ -1255,6 +1309,26 @@
     b.classList.add("is-on");
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(function () { b.classList.remove("is-on"); }, ms || 900);
+  }
+
+  /* The hint that stays on screen while the game waits for the player. */
+  function serveHint() {
+    if (!state.servePending) return "";
+    if (state.mode === "auto") return "serving";
+    if (state.mode === "phone") {
+      if (state.linkState !== "STREAMING") return "waiting for the phone";
+      if (!state.calibrated) return "hold the phone level to zero it";
+      return "your serve: press Space or tilt the phone";
+    }
+    return "your serve: press Space or click the table";
+  }
+
+  function updatePrompt() {
+    var text = serveHint();
+    var node = el("prompt");
+    if (node.textContent !== text) node.textContent = text;
+    if (text) node.classList.add("is-on");
+    else node.classList.remove("is-on");
   }
 
   function setLink(word) {
@@ -1280,6 +1354,10 @@
       state.intent = false;
       closeSocket();
     }
+    /* Only the demo serves itself, so entering Auto has to schedule the ball. */
+    if (mode === "auto" && state.servePending) {
+      state.serveAt = performance.now() + 500;
+    }
   }
 
   function applyTarget() {
@@ -1303,6 +1381,7 @@
     el("pSteer").textContent = (state.smoothRoll * 57.2958).toFixed(0) + "\u00B0";
     el("pX").textContent = paddle.position.x.toFixed(2);
     el("pCal").textContent = state.calibrated ? "yes" : "no";
+    updatePrompt();
   }
 
   /* ============================================================
@@ -1460,6 +1539,7 @@
 
     initScene();
     bindInput();
+    state.still.at = performance.now();
     setMode("keys");
     setLink("OFFLINE");
 

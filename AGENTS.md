@@ -583,6 +583,19 @@ download link would then save a page without its renderer.
   paddle code path with its own drift error, so the page is never a static
   table. Keys and pointer work without a phone, which matters because the phone
   is optional on a public page.
+- Serving belongs to the player. `resetBall()` sets `serveAt` only in Auto mode;
+  in Keys and Phone mode the ball waits at the near end until Space, a canvas
+  click, or (Phone) a tilt past 0.10 rad. Do not put the timed auto-serve back:
+  it made the first ball leave while the reader was still on the setup window.
+  `#prompt` is the persistent hint that says what the game waits for; `#banner`
+  is separate and only for events that fade.
+- Zeroing: the first sample after connect sets the neutral pose, so a tilt in
+  progress at that moment becomes "level" and offsets the paddle. The fix sits
+  at the other end: while the ball waits and the phone reports the same roll for
+  900 ms, the game re-zeroes, so a bad baseline heals instead of pinning the
+  paddle to an edge. It never fires mid-rally. An earlier build auto-calibrated
+  on a 700 ms timer after the socket opened, which captured a pose mid-tilt and
+  threw the paddle to one side; do not reintroduce a timed calibration.
 - Setup steps live in the app's own setup window (`#guide`, opened on first
   visit via `localStorage["sensor-pong-guide-v1"]`) and in the page's
   `Connect the phone` section. Change both together.
