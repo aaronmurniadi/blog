@@ -55,6 +55,18 @@ Always run `./formatter.sh` and `./build.sh` after touching content, templates,
   `smarten.py` or `slashlinks.py`; it is not a page body. `formatter.sh` excludes
   it from prettier (see below). Its source of truth is this file in the repo;
   edits are made here, then `./build.sh`.
+- `content/projects/pong/` — project 03, a 3D ping pong game whose paddle is the
+  phone. Page is prose only (controls, connect steps, protocol, game notes,
+  limits, credit), with two screenshots and a `.launch` row. The game is
+  `content/media/pong/index.html`, also a single self-contained file, linked
+  from the page and from the `03` card on `/projects/`. See the hosted-game
+  section below for its rules.
+- `content/media/pong/index.html` — the Sensor Pong app: one file, three.js r128
+  inlined, no CDN and no build step, copied verbatim to `public/media/pong/`.
+  Same exclusions as the Sensor HMI app. It must stay a single file: the page
+  offers `download="sensor-pong.html"`, which saves one file, and the app has to
+  keep working when it is opened from disk (that is the Firefox and Safari
+  workaround for the `ws://` block).
 - `templates/statusbar.html`, `rail.html`, `keybar.html` — the device shell:
   status bar (mark, site name, live clock), the section rail, and the key bar
   (keyboard hints, font + theme switchers, copyright). `build.sh` fills the
@@ -513,6 +525,67 @@ Change both together.
 - A link may carry `?host=192.168.1.7&port=8080`; the app then connects on load
 instead of starting the simulator.
 
+## Hosted game page (Sensor Pong, `/projects/pong/`)
+
+Same shape as the Sensor HMI page: prose on a `/projects/` page, the app in
+`content/media/pong/index.html`, no Caddy change. The app is one file, 656 KB,
+of which 603 KB is three.js r128 inlined above the game script. To update the
+library, replace that script block whole, from
+`unpkg.com/three@0.128.0/build/three.min.js`; it is the last build that still
+ships a classic (non-module) global build, and the app must not use ES modules
+because a `file://` page cannot import them. There is no sibling `.js` file: the
+download link would then save a page without its renderer.
+
+- Control: the phone runs SensorServer, the app opens
+  `ws://HOST:8080/sensor/connect?type=android.sensor.rotation_vector`. `values`
+  is a quaternion plus a heading. The pose at Calibrate is stored, and the
+  relative rotation is read with a `YXZ` Euler: yaw steers the paddle, roll
+  angles the blade, pitch adds fade. Two switches (`Reverse steer`,
+  `Reverse blade`) flip the sign, because the direction depends on how the
+  phone is held.
+- The blade turns about Y, never about Z. Rotation about Z spins the face in its
+  own plane and leaves the normal unchanged, so the ball is never deflected; the
+  earlier build had exactly that bug and the ball only ever went straight.
+- The blade is 0.38 wide and 0.60 tall, centred at y 0.32, and its return arc is
+  tuned so the ball crosses the opponent's plane between y 0.1 and 0.6. A
+  2-axis controller cannot set height, so the blade has to cover the height
+  range the ball can reach. If the paddle is shortened or the ball arc raised,
+  balls pass over the blade and rallies stop.
+- Sensor rate is about 10 Hz on an Android phone, not 100 Hz. The mapping
+  predicts 90 ms ahead from the smoothed angular velocity, bounded to 0.35 rad
+  per sample and 12 rad/s, and `dt` is clamped to 5 ms minimum: two samples in
+  the same millisecond would otherwise divide by zero and push NaN into the
+  paddle. Do not remove those clamps.
+- A socket can stay open while the phone sends nothing, because Android pauses
+  sensors for a backgrounded app. The link card shows `STALE` after two silent
+  seconds and returns to `STREAMING` when samples resume. Keep both words
+  distinct from `OFFLINE` (no socket) and `RETRYING` (reconnect pending).
+- Physics rules that are load-bearing and were each found by measurement:
+  a paddle may only strike a ball travelling toward it (without that gate the
+  ball stays inside the blade box for several substeps and the hit fires
+  repeatedly); the net reacts to a plane crossing, not to proximity (else the
+  ball stalls in the band); a net bounce returns at 1.2 u/s minimum; a ball
+  under 0.7 u/s for 1.2 s is reset. Gravity is 3.4 and the table restitution is
+  0.78, chosen so the ball flies rather than rolls.
+- Balance: the opponent moves at 1.6 u/s toward the predicted landing point and
+  carries an aim error that grows with the rally; the ball speeds up to 2.1x
+  with the rally. Both exist to end long exchanges: with equal speed and a wide
+  paddle, both sides cover the whole table and no point is ever scored. A match
+  is seven points, then the score resets.
+- Modes: `Keys`, `Phone`, `Auto`. `Auto` is the landing demo and uses the same
+  paddle code path with its own drift error, so the page is never a static
+  table. Keys and pointer work without a phone, which matters because the phone
+  is optional on a public page.
+- Setup steps live in the app's own setup window (`#guide`, opened on first
+  visit via `localStorage["sensor-pong-guide-v1"]`) and in the page's
+  `Connect the phone` section. Change both together.
+- Sheets are `pong-play.webp` and `pong-guide.webp` (1600x1000, captured from a
+  live rally with a real score and the ball in frame) with 800 px thumbs.
+  Regenerate by loading the app, choosing `Auto`, waiting for a rally, freezing
+  with `__pong.state.paused = true`, and capturing. `window.__pong` exposes
+  `state`, `camera()`, `paddle()`, `ball()`, `velocity()`, `quat()`,
+  `calibrate()`, `serve()`, `setMode()`, and `reset()` for that loop.
+
 ## Verification checklist (after font/layout/build changes)
 
 - `./formatter.sh` and `./build.sh` exit 0.
@@ -564,9 +637,10 @@ instead of starting the simulator.
 
 - `README.md` dependency line predates `smarten.py` (build needs `python3`).
 - Prettier formats HTML sources only; `public/` is excluded by scope, not by
-  `.prettierignore` (there is none). `content/media/sensor-hmi/` is pruned from
-  the `find` in `formatter.sh`: that file is a generated app bundle and
-  prettier would rewrite its inline CSS and JS with no gain.
+  `.prettierignore` (there is none). Everything under `content/media/<tool>/` is
+  pruned from the `find` in `formatter.sh`: those are self-contained app bundles
+  (sensor-hmi, pong) and prettier would rewrite their inline CSS and JS with no
+  gain.
 - `mockups/` holds throwaway UI exploration. It is not part of the build and
   `formatter.sh` does not check it. Delete the directory when a direction is
   chosen; port the winning rules into `templates/style.css` by hand. The

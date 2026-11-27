@@ -1,0 +1,200 @@
+<h1>Sensor Pong</h1>
+<p>
+  A three-dimensional ping pong game in one HTML file. Your Android phone is the
+  paddle. Turn the phone to move the paddle across the table, roll it to angle
+  the blade, and the blade angle decides where the ball goes. The page runs on
+  the computer and reads the phone over the local network.
+</p>
+
+<p class="launch">
+  <a class="is-primary" href="/media/pong/index.html">Open the game</a>
+  <a href="/media/pong/index.html" download="sensor-pong.html">Save a copy</a>
+</p>
+
+<p>
+  The game starts in <b>Keys</b> mode, so it plays without a phone. Press
+  <b>Auto</b> to watch a full match. Press <b>Phone</b> when the phone is ready,
+  then type the address that the SensorServer app shows.
+</p>
+
+<figure>
+  <a href="/media/images/pong-play.webp"
+    ><img
+      src="/media/images/thumbnail/pong-play.webp"
+      alt="The game mid-rally: a dark table seen in perspective, the far red paddle, the near green paddle angled to the left, and the amber ball in flight."
+      loading="lazy"
+      decoding="async"
+      width="1600"
+      height="1000"
+  /></a>
+  <figcaption>
+    <p>
+      Mid-rally in Auto mode. The near blade is angled, so the return will leave
+      to the side. The link card shows the sensor rate, and the paddle card
+      shows the blade angle in degrees.
+    </p>
+  </figcaption>
+</figure>
+
+<h2 id="controls">Controls</h2>
+<ul>
+  <li>
+    <b>Turn the phone left or right</b> to move the paddle. At the default gain,
+    about 40 degrees of turn cover the full table width.
+  </li>
+  <li>
+    <b>Roll the phone</b> to angle the blade. The face then deflects the ball
+    sideways, which is how you aim past the opponent.
+  </li>
+  <li>
+    <b>Tilt the phone forward or back</b> to add fade. A little fade is enough
+    to change the bounce.
+  </li>
+  <li>
+    <b>Hold the phone level and press Calibrate</b> (or the <kbd>C</kbd> key) to
+    set the neutral pose. Calibration happens once, about a second after the
+    socket opens.
+  </li>
+  <li>
+    <b>Space</b> serves. The serve also fires by itself after a short beat, so a
+    rally never waits.
+  </li>
+  <li>
+    On the keyboard: <kbd>A</kbd> and <kbd>D</kbd> move, <kbd>Q</kbd> and
+    <kbd>E</kbd> angle the blade, <kbd>W</kbd> and <kbd>S</kbd> set the fade.
+    With a mouse, the paddle follows the pointer across the canvas.
+  </li>
+  <li>
+    Three sliders set the tilt gain, the blade gain, and the smoothing. Two
+    switches reverse the steer and the blade if the direction feels wrong on
+    your device.
+  </li>
+</ul>
+
+<h2 id="connect">Connect the phone</h2>
+<ol>
+  <li>
+    Install <b>SensorServer</b> by Umer Farooq. It is free and open source under
+    GPL-3.0. Get it from
+    <a href="https://f-droid.org/packages/github.umer0586.sensorserver/"
+      >F-Droid</a
+    >
+    or from
+    <a href="https://github.com/umer0586/SensorServer/releases"
+      >GitHub releases</a
+    >. Android 6.0 or newer is required.
+  </li>
+  <li>
+    Open the app and tap <b>Start</b>. It prints an address such as
+    <code>192.168.1.7:8080</code>. That is the WebSocket port the game reads.
+  </li>
+  <li>
+    Press <b>Phone</b> in the game header, type the address, and press
+    <b>Connect</b>. The link card changes from <b>OFFLINE</b> to
+    <b>STREAMING</b>.
+  </li>
+  <li>
+    Keep the app in the foreground and the screen on. Android pauses the sensors
+    when the app moves to the background, and the link card then shows
+    <b>STALE</b> while the socket stays open. It returns to <b>STREAMING</b> as
+    soon as samples arrive again.
+  </li>
+</ol>
+
+<figure>
+  <a href="/media/images/pong-guide.webp"
+    ><img
+      src="/media/images/thumbnail/pong-guide.webp"
+      alt="The setup window: install SensorServer, connect the game, tune it, and a troubleshooting list."
+      loading="lazy"
+      decoding="async"
+      width="1600"
+      height="1000"
+  /></a>
+  <figcaption>
+    <p>
+      The setup window opens on the first visit and stays available behind the
+      Setup button. It covers the same steps as this page, so a visitor can
+      start the game without reading the article.
+    </p>
+  </figcaption>
+</figure>
+
+<h2 id="stream">What the game reads</h2>
+<p>
+  One WebSocket, one sensor:
+  <code>ws://HOST:8080/sensor/connect?type=android.sensor.rotation_vector</code
+  >. Each message is a JSON object with a quaternion in <code>values</code>,
+  plus a timestamp and an accuracy code.
+</p>
+<pre><code>{
+  "values": [0.19622406, -0.1617034, -0.9523599, 0.16840059, 1.0471976],
+  "timestamp": 181235329925707,
+  "accuracy": 0
+}</code></pre>
+<p>
+  The first four numbers are the rotation, the fifth is a heading. The game
+  stores the pose at calibration, then takes the relative rotation and reads the
+  turn, the roll, and the pitch from it. Turn sets the paddle position, roll
+  sets the blade angle.
+</p>
+<p>
+  A phone does not send a sample at 100 Hz. During testing, SensorServer
+  delivered about 10 samples per second, so the game predicts 90 milliseconds
+  ahead from the last two samples and then smooths the result. The link card
+  prints the real rate, and the smoothing slider sets how much of the raw
+  movement survives. Prediction hides the delay; it does not remove it. A slower
+  stream feels heavier, and that is physics, not a bug.
+</p>
+
+<h2 id="game">The game</h2>
+<p>
+  The table is 2.2 by 4.6 units with a net across the middle. The ball falls
+  under gravity, bounces on the table with damping, and reflects off the net
+  when it hits low. A point is scored when the ball passes the end line. A match
+  ends at seven points and the score resets.
+</p>
+<p>
+  The opponent reads where the ball will arrive before it gets there, then moves
+  at a fixed speed limit. Its aim error grows as the rally gets longer, so a
+  patient exchange ends. The ball also speeds up with the rally. From a
+  stationary start, rallies during testing ran between two and about fifteen
+  returns, and both sides scored.
+</p>
+
+<h2 id="limits">Limits worth knowing</h2>
+<ul>
+  <li>
+    Chrome and Edge open a plain <code>ws://</code> socket from an HTTPS page
+    and print a console warning. Firefox and Safari refuse. Save the page and
+    open the file from disk if the browser blocks the socket, or run the game
+    over plain <code>http://</code> on the same network.
+  </li>
+  <li>
+    The WebSocket port is <code>8080</code> by default. Port <code>9090</code>
+    is a different server inside the app, the test page for a browser. The game
+    does not use it.
+  </li>
+  <li>
+    The address changes when the phone rejoins the network, and the port can
+    change when the server restarts. Read the app screen again after a restart.
+  </li>
+  <li>
+    Both devices must be on the same network. A guest network that isolates
+    clients will not carry the stream.
+  </li>
+  <li>
+    Nothing is stored and nothing is uploaded. The page keeps the pose only for
+    the length of the session.
+  </li>
+</ul>
+
+<h2 id="credit">Credit</h2>
+<p>
+  Sensor data comes from
+  <a href="https://github.com/umer0586/SensorServer">SensorServer</a> by Umer
+  Farooq, GPL-3.0. The scene is drawn with
+  <a href="https://threejs.org/">three.js</a> r128, MIT, vendored next to the
+  page so the game needs no network request besides the sensor stream. The game
+  is two files: this page and that library. No framework and no build step.
+</p>

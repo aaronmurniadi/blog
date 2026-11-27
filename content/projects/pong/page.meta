@@ -1,0 +1,10 @@
+TITLE_FULL='Sensor Pong · Beago Cirius'
+PLAIN_TITLE='Sensor Pong'
+DESCRIPTION='Sensor Pong is a 3D ping pong game that runs in the browser. Your Android phone is the paddle: turn it to steer, roll it to angle the blade. One HTML file, no install.'
+CANONICAL='https://aaron.beago-cirius.ts.net/projects/pong'
+OG_TYPE='website'
+LANG='en'
+LOCALE='en'
+DATE='2026-11-27'
+SITEMAP=1
+BODY_CLASS='gallery'
