@@ -2421,6 +2421,13 @@ kbd {
   .nav-item[aria-current="page"]:focus-visible {
     outline-offset: -4px;
   }
+
+  /* Mobile has no physical keyboard to explain and no room for the reading
+     controls, which live on /settings/. The key bar goes entirely; the guide
+     in site.js uses the same 900px gate. */
+  .keybar {
+    display: none;
+  }
 }
 
 @media (max-width: 40rem) {
@@ -2480,30 +2487,6 @@ kbd {
 
   main pre[class*="language-"] {
     font-size: 0.68rem;
-  }
-
-  .keybar {
-    gap: 14px;
-  }
-
-  .keybar .hint:nth-of-type(3),
-  .keybar .hint:nth-of-type(4),
-  .keybar .font-switcher-row,
-  .keybar-stamp {
-    display: none;
-  }
-
-  .font-switcher-label,
-  .theme-switcher-label,
-  .size-switcher-label {
-    font-size: 0;
-    gap: 0;
-  }
-
-  .font-switcher-label select,
-  .theme-switcher-label select,
-  .size-switcher-label select {
-    font-size: 9px;
   }
 }
 

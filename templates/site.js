@@ -830,7 +830,13 @@
      plain document with no overlay and no hidden copy. localStorage limits it
      to one appearance per device; closing stores the flag. */
   function startKeyboardGuide() {
-    if (readStore(STORAGE_GUIDE) || typeof HTMLDialogElement === "undefined") {
+    /* The key bar hides every keyboard hint on the mobile layout, so the guide
+       has nothing to explain there. Same 900px breakpoint as the CSS. */
+    if (
+      readStore(STORAGE_GUIDE) ||
+      typeof HTMLDialogElement === "undefined" ||
+      window.matchMedia("(max-width: 900px)").matches
+    ) {
       return;
     }
 

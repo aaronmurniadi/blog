@@ -286,7 +286,9 @@ proxies `https://aaron.beago-cirius.ts.net/` to `127.0.0.1:8002`.
   a three-row grid capped at `1680px`: `.statusbar`, `.shell`, `.keybar`.
   `body` is `overflow: hidden` and the pane `<main>` is the only scroller, so
   the chrome never moves. `.shell` is `240px | 1fr`; below `900px` the rail
-  turns into a horizontal strip above the pane.
+  turns into a horizontal strip above the pane and the key bar is hidden
+  entirely (`display: none`), leaving the pane the full height; the reading
+  controls are then reached through `/settings/`.
 - Prose stops at `--measure` (`42rem`) and stays left-aligned inside the pane,
   which is by design: the wide right margin is the design's silent column.
   `main` carries the pad and the read column is capped per child, not on
@@ -307,7 +309,10 @@ proxies `https://aaron.beago-cirius.ts.net/` to `127.0.0.1:8002`.
   order are therefore independent: adding a section does not renumber the
   shortcuts of the others, and `0` reaches Settings even though it sits last.
 - Key bar: keyboard hints left (`1`-`9` sections, `/` find, arrows move, `Esc`
-  clear), font + theme switchers and the copyright right.
+  clear), font + theme switchers and the copyright right. Below `900px` (the
+  mobile layout) the whole bar is hidden, along with the keyboard guide, since
+  there is no physical keyboard to explain; the reading controls stay reachable
+  on `/settings/`.
 - Front page only: `.standfirst` is a two-column grid (title left, intro copy
   right with a rule between), then one `.section-head` + `ul.cards` grid: one
   tile per section, in rail order — CV, Articles, Photography, Posts, Recaps,
@@ -419,8 +424,11 @@ with JavaScript off:
   document with no overlay and no hidden copy. Closing (button, backdrop, or
   `Esc`) writes `localStorage["site-keyboard-guide-v1"]`, so it appears once per
   device. The keydown handler stands down while any `dialog[open]` exists, and
-  the dialog guards `Esc`/`Tab` natively. Styles live in `style.css` section
-  12b and use tokens only; the backdrop colour is `--scrim`.
+  the dialog guards `Esc`/`Tab` natively. Narrow viewports (`max-width:
+  900px`, the mobile layout breakpoint) skip the guide entirely:
+  no dialog, and no storage flag written, so a later desktop first visit still
+  sees it. Styles live in `style.css` section 12b and use tokens only; the
+  backdrop colour is `--scrim`.
 
 `formatter.sh` runs `node --check templates/site.js` when node exists. The
 deploy host does not need node.
@@ -663,8 +671,10 @@ download link would then save a page without its renderer.
 - First visit: clear `localStorage["site-keyboard-guide-v1"]`, reload, and
   confirm the dialog is modal with focus on "Start browsing"; arrows must not
   move focus behind it; close by button, backdrop, and `Esc`; a reload after
-  closing shows no dialog. `curl` the page and confirm the HTML has no
-  `kbd-guide` markup and the main content is intact (crawler and no-JS view).
+  closing shows no dialog. At a 390px viewport, reload must show no dialog and
+  no key bar at all, and the guide key must stay unset; then a desktop reload
+  must still show it. `curl` the page and confirm the HTML has no `kbd-guide`
+  markup and the main content is intact (crawler and no-JS view).
 - If a page was deleted or moved: run `./build.sh` and confirm the old
   directory is gone from `public/` (the prune step in section 2c removes it).
   The deploy builds in place, so anything left behind stays live.
